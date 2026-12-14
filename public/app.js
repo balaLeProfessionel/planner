@@ -1,5 +1,6 @@
 import { toMin, fromMin, templateFor, scoreOf, mergeStates } from './shared.js';
 import { icon } from './icons.js';
+import { pagePlus, pageAide, pageTemps, pageApropos } from './pages.js';
 
 /* ------------------------------------------------------------------ *
  *  Données par défaut (reprises des feuilles manuscrites)            *
@@ -298,11 +299,11 @@ function mountEditor(box, slots, onChange) {
  *  Emploi du temps (tableau Horaire / Activité)                      *
  * ------------------------------------------------------------------ */
 const STATUS = [
-  ['done', 'check', 'Fait'],
+  ['done', 'check', 'Terminé'],
   ['partial', 'half', 'Partiel'],
   ['missed', 'cross', 'Pas fait'],
 ];
-const STATUS_TEXT = { done: 'fait', partial: 'partiel', missed: 'pas fait' };
+const STATUS_TEXT = { done: 'terminé', partial: 'partiel', missed: 'pas fait' };
 
 function timetableHTML(date, day) {
   if (!day.slots.length) {
@@ -318,6 +319,7 @@ function timetableHTML(date, day) {
       <button type="button" class="tt-what" data-open="${s.id}" aria-label="Modifier « ${esc(s.title || 'Sans titre')} »">
         <span class="tt-title">${esc(s.title) || '<em>Sans titre</em>'}</span>
         <span class="tt-meta">${esc(catName(s.category))}${now ? ` · <strong>en cours, encore ${durationText(left)}</strong>` : ''}${s.status ? ` · ${STATUS_TEXT[s.status]}` : ''}</span>
+        ${s.note ? `<span class="tt-note">${icon('note')}<span>${esc(s.note)}</span></span>` : ''}
       </button>
       <div class="tt-status" role="group" aria-label="${esc(s.title)} : as-tu fait cette activité&#8239;?">
         ${STATUS.map(([v, ic, label]) => `<button type="button" class="st st-${v}" data-st="${v}" data-id="${s.id}" aria-pressed="${s.status === v}" aria-label="${label}" title="${label}">${icon(ic)}</button>`).join('')}
@@ -413,6 +415,8 @@ function openSlotSheet(date, id, after, opener) {
     <fieldset class="sheet-status"><legend>As-tu fait cette activité&#8239;?</legend>
       ${STATUS.map(([v, ic, label]) => `<button type="button" class="btn st-choice st-${v}" data-v="${v}" aria-pressed="${status === v}">${icon(ic)}${label}</button>`).join('')}
     </fieldset>
+    <label class="field"><span>Note sur cette activité</span>
+      <textarea name="note" rows="3" placeholder="Ex. sourate révisée, page du cours, ce qui a bloqué…">${esc(s.note || '')}</textarea></label>
     <p class="field-error" id="sheet-err" hidden></p>
     <div class="actions sheet-actions">
       <button type="submit" class="btn btn-primary" value="save">Enregistrer</button>
@@ -441,7 +445,7 @@ function openSlotSheet(date, id, after, opener) {
     if (!end) return fail('Heure de fin non reconnue. Exemple : 6h20.', f.end);
     if (toMin(end) <= toMin(start)) return fail('L’heure de fin doit venir après le début.', f.end);
     const d = materialize(date); const t = d.slots.find((x) => x.id === id);
-    Object.assign(t, { title: f.title.value.trim(), start, end, category: f.category.value, status });
+    Object.assign(t, { title: f.title.value.trim(), start, end, category: f.category.value, status, note: f.note.value.trim() });
     sortSlots(d.slots); touch(date); dlg.close(); after();
     toast('Activité modifiée pour ce jour.');
   };
@@ -463,7 +467,8 @@ function onboardingHTML() {
       <li><a href="#reglages">Active les rappels</a> pour recevoir la notification de ${S.settings.eveningTime} et celles de chaque créneau.</li>
       <li>Si tu utilises aussi un PC, <a href="#reglages">relie-le avec ton code</a>.</li>
     </ol>
-    <button type="button" class="btn btn-quiet" id="obDone">C’est fait, masquer</button>
+    <p class="hint">Perdu&#8239;? Tout est expliqué dans <a href="#aide">Plus › Aide</a>.</p>
+    <button type="button" class="btn btn-quiet" id="obDone">Compris, masquer</button>
   </section>`;
 }
 
@@ -499,18 +504,23 @@ function viewJour(params) {
         <button type="button" data-mode="list" aria-pressed="${mode === 'list'}">Liste</button>
         <button type="button" data-mode="timeline" aria-pressed="${mode === 'timeline'}">Chronologie</button>
       </div>
-      <a class="btn btn-quiet" href="#plan?d=${date}">${icon('edit')}Modifier la journée</a>
+      <span class="viewbar-links">
+        <button type="button" class="btn btn-quiet" id="toNote">${icon('note')}Note du jour</button>
+        <a class="btn btn-quiet" href="#plan?d=${date}">${icon('edit')}Modifier</a>
+      </span>
     </div>
     <div id="slots">${draw(day)}</div>
     <section class="block">
       <label class="field"><span class="h2">Note du jour</span>
-        <textarea id="note" placeholder="Ce qui a aidé, ce qui a bloqué…">${esc(day.note)}</textarea></label>
+        <span class="hint">Pour une note sur une seule activité, touche son nom dans la liste.</span>
+        <textarea id="note" placeholder="Ce qui a aidé, ce qui a bloqué, ce que tu veux retenir…">${esc(day.note)}</textarea></label>
     </section>`;
   const refresh = () => { const d = dayOf(date); $('#slots').innerHTML = draw(d); $('#score').innerHTML = scoreHTML(d); };
   bindStatus($('#slots'), date, refresh);
   document.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { localStorage.setItem('planning.mode', b.dataset.mode); viewJour(params); });
   if (mode === 'timeline' && date === today() && !viewJour.scrolled) { viewJour.scrolled = true; $('.tl-now')?.scrollIntoView({ block: 'center' }); }
   $('#note').oninput = (e) => { materialize(date).note = e.target.value; touch(date); };
+  $('#toNote').onclick = () => { $('#note').scrollIntoView({ block: 'center' }); $('#note').focus({ preventScroll: true }); };
   $('#obDone')?.addEventListener('click', () => { localStorage.setItem('planning.onboarded', '1'); $('.onboarding').remove(); });
 }
 
@@ -599,7 +609,7 @@ function viewSoir() {
       <div id="score">${scoreHTML(day)}</div>
       <div id="slots">${timetableHTML(date, day)}</div>
       <div class="actions">
-        <button type="button" class="btn btn-quiet" id="allDone">Tout marquer « fait »</button>
+        <button type="button" class="btn btn-quiet" id="allDone">Tout marquer « terminé »</button>
         <button type="button" class="btn btn-quiet" id="restMissed">Le reste : « pas fait »</button>
       </div>
       <label class="field"><span>Note : qu’est-ce qui a aidé ou bloqué&#8239;?</span>
@@ -617,7 +627,7 @@ function viewSoir() {
     d.slots.forEach(fn); touch(date); refresh();
     toast(msg, { label: 'Annuler', run: () => { d.slots = before; touch(date); refresh(); } });
   };
-  $('#allDone').onclick = () => bulk((s) => { s.status = 'done'; }, 'Tout est marqué « fait ».');
+  $('#allDone').onclick = () => bulk((s) => { s.status = 'done'; }, 'Tout est marqué « terminé ».');
   $('#restMissed').onclick = () => bulk((s) => { if (!s.status) s.status = 'missed'; }, 'Le reste est marqué « pas fait ».');
   $('#note').oninput = (e) => { materialize(date).note = e.target.value; touch(date); };
   mountPlanner($('#planner'), tomorrow, () => { location.hash = `#jour?d=${tomorrow}`; });
@@ -668,7 +678,7 @@ function viewStats(params) {
     <div class="pagehead"><div><h1 tabindex="-1">Est-ce que je tiens mon planning&#8239;?</h1></div></div>
     <nav class="seg" aria-label="Période">${seg(7, '7 jours')}${seg(30, '30 jours')}${seg(90, '90 jours')}</nav>
     ${tracked.length && tracked.some((dd) => scoreOf(dayOf(dd).slots).total - scoreOf(dayOf(dd).slots).unset > 0) ? `
-    <p class="lead"><span class="big">${pct(avg)}</span> de ce que tu avais prévu a été fait sur les ${n} derniers jours.</p>
+    <p class="lead"><span class="big">${pct(avg)}</span> de ce que tu avais prévu a été terminé sur les ${n} derniers jours.</p>
     <p>Objectif atteint <strong>${met} jour${met > 1 ? 's' : ''} sur ${tracked.length}</strong> suivis.
       ${streak ? `Tu enchaînes <strong>${streak} jour${streak > 1 ? 's' : ''}</strong> réussis d’affilée.` : 'Pas de série en cours : la prochaine journée réussie en lance une.'}</p>
     ${chart}
@@ -771,7 +781,8 @@ function viewReglages() {
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   $('#view').innerHTML = `
-    <div class="pagehead"><div><h1 tabindex="-1">Rappels et appareils</h1></div></div>
+    <p class="crumb"><a href="#plus">${icon('left')}Plus</a></p>
+    <div class="pagehead"><div><h1 tabindex="-1">Réglages</h1><p class="sub">Rappels, objectif, téléphone et PC, sauvegarde</p></div></div>
 
     <section class="block" aria-labelledby="r1">
       <h2 id="r1">Rappels</h2>
@@ -796,7 +807,7 @@ function viewReglages() {
       <h2 id="r2">Objectif</h2>
       <label class="field inline"><span>Une journée est réussie à partir de</span>
         <select id="goalPct">${[100, 90, 80, 70].map((p) => `<option value="${p}" ${+st.goalPct === p ? 'selected' : ''}>${pct(p)}</option>`).join('')}</select></label>
-      <p class="hint">Fait compte pour 1, partiel pour ½.</p>
+      <p class="hint">Terminé compte pour 1, partiel pour ½, pas fait pour 0.</p>
     </section>
 
     <section class="block" aria-labelledby="r3">
@@ -943,13 +954,16 @@ function localTick() {
 /* ------------------------------------------------------------------ *
  *  Routeur                                                           *
  * ------------------------------------------------------------------ */
-const routes = { jour: viewJour, plan: viewPlan, soir: viewSoir, stats: viewStats, modeles: viewModeles, reglages: viewReglages };
-const TITLES = { jour: 'Jour', plan: 'Planifier', soir: 'Bilan et demain', stats: 'Bilan', modeles: 'Modèles', reglages: 'Réglages' };
+const routes = { jour: viewJour, plan: viewPlan, soir: viewSoir, stats: viewStats, modeles: viewModeles, reglages: viewReglages,
+  plus: () => viewPage(pagePlus()), aide: () => viewPage(pageAide()), temps: () => viewPage(pageTemps()), apropos: () => viewPage(pageApropos()) };
+const TITLES = { jour: 'Jour', plan: 'Planifier', soir: 'Bilan et demain', stats: 'Progrès', modeles: 'Modèles', reglages: 'Réglages', plus: 'Plus', aide: 'Aide', temps: 'Gérer son temps', apropos: 'À propos' };
+const UNDER_PLUS = ['plus', 'reglages', 'aide', 'temps', 'apropos'];
+function viewPage(html) { $('#view').innerHTML = html; }
 
 function render() {
   const [name, query] = (location.hash.slice(1) || 'jour').split('?');
   const view = routes[name] ? name : 'jour';
-  const tab = view === 'plan' ? 'jour' : view;
+  const tab = view === 'plan' ? 'jour' : UNDER_PLUS.includes(view) ? 'plus' : view;
   document.querySelectorAll('.tabs a').forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });

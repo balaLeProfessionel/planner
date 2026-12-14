@@ -2,13 +2,18 @@
 
 Planning quotidien entièrement modifiable, avec :
 
-- **Jour** : bande de la semaine, puis l'emploi du temps en **liste** ou en **chronologie** (blocs proportionnels à la durée, ligne de l'heure actuelle). Touche une activité pour la modifier sur place. Chaque créneau se coche ✓ fait, ½ partiel ou ✗ pas fait. Une barre montre le score et le créneau en cours est mis en évidence.
+- **Jour** : bande de la semaine, puis l'emploi du temps en **liste** ou en **chronologie** (blocs proportionnels à la durée, ligne de l'heure actuelle). Touche une activité pour la modifier sur place. Chaque créneau se coche Terminé, Partiel ou Pas fait, et peut recevoir une note. Une barre montre le score et le créneau en cours est mis en évidence.
 - **Soir** (notification à 23h) : on fait d'abord le **bilan** du jour, puis on **planifie demain**. Le planning de demain part du modèle, et on peut tout changer : heures, activités, ajout ou suppression de créneaux.
-- **Bilan** : taux de réalisation sur 7, 30 ou 90 jours, nombre de jours où l'objectif est atteint, série de jours réussis et résultats par activité.
+- **Progrès** : taux de réalisation sur 7, 30 ou 90 jours, nombre de jours où l'objectif est atteint, série de jours réussis et résultats par activité.
 - **Modèles** : « Lundi à vendredi » et « Samedi et dimanche » (repris de tes feuilles), entièrement modifiables. On peut créer d'autres modèles et renommer les catégories.
+- **Plus** : Réglages, Aide (chaque écran expliqué, « Je veux… → où aller »), Gérer son temps (méthodes, rester concentré) et À propos.
 - **Réglages** : heure du rappel du soir, rappels de créneaux (à l'heure ou 5, 10, 15 min avant), seuil de réussite, synchronisation téléphone ↔ PC par code, export et import.
 
 Les heures s'écrivent en 24h : `5h30`, `530` et `05:30` sont toutes acceptées.
+
+## À propos : à compléter
+
+Remplis l'objet `AUTEUR` en haut de `public/pages.js` (nom, présentation, contact). Les champs vides ne s'affichent pas.
 
 ## Design
 

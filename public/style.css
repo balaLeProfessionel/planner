@@ -329,3 +329,46 @@ button.tt-what:hover .tt-title { text-decoration: underline; text-underline-offs
 .sheet-actions { justify-content: space-between; margin: 0; }
 .btn-del { color: var(--missed); }
 @media (min-width: 700px) { .sheet { margin: auto; border-radius: var(--r-md); } }
+
+/* ---------- Note d'activité dans la liste ---------- */
+.tt-note { display: flex; gap: var(--s1); align-items: flex-start; margin-top: var(--s1); font-size: var(--fs-sm); color: var(--text-soft); }
+.tt-note .i { width: 16px; height: 16px; margin-top: 2px; }
+.tt-note span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.viewbar-links { display: flex; gap: var(--s1); }
+.field .hint { margin: 0; }
+
+/* ---------- Pages Plus / Aide / Temps / À propos ---------- */
+.crumb { margin: 0 0 var(--s2); }
+.crumb a { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--hit); text-decoration: none; font-size: var(--fs-sm); }
+.menu { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--ink); }
+.menu a {
+  display: flex; align-items: center; gap: var(--s3); padding: var(--s4) 0;
+  border-bottom: 1px solid var(--rule); color: var(--text); text-decoration: none;
+}
+.menu a > .i:first-child { color: var(--ink); }
+.menu a > span { flex: 1; display: flex; flex-direction: column; }
+.menu a strong { font-family: var(--font-hand); font-weight: 600; font-size: var(--fs-md); }
+.menu a span span { font-size: var(--fs-sm); color: var(--text-soft); }
+.menu a > .i:last-child { color: var(--text-soft); }
+.menu a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+
+.prose ol, .prose ul { padding-left: var(--s5); margin: 0 0 var(--s3); max-width: var(--measure); }
+.prose li { margin-bottom: var(--s2); }
+.defs { margin: 0; }
+.defs dt { display: flex; align-items: center; gap: var(--s2); font-family: var(--font-hand); font-weight: 600; margin-top: var(--s4); }
+.defs dt .i { color: var(--ink); }
+.defs dd { margin: var(--s1) 0 0; max-width: var(--measure); }
+blockquote { margin: 0 0 var(--s4); padding: 0 0 0 var(--s4); border-left: 2px solid var(--rule); font-family: var(--font-hand); }
+blockquote p { margin-bottom: var(--s1); }
+blockquote footer { font-family: var(--font-text); font-size: var(--fs-sm); color: var(--text-soft); }
+
+.howto { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.howto thead th { text-align: left; font-family: var(--font-hand); font-weight: 600; color: var(--text-soft); padding-bottom: var(--s2); border-bottom: 2px solid var(--ink); }
+.howto tbody th { text-align: left; font-weight: 700; vertical-align: top; padding: var(--s3) var(--s3) var(--s3) 0; width: 38%; border-bottom: 1px solid var(--rule); }
+.howto td { vertical-align: top; padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
+@media (max-width: 520px) {
+  .howto thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .howto tr { display: block; padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
+  .howto tbody th, .howto td { display: block; width: auto; padding: 0; border: 0; }
+  .howto td { margin-top: var(--s1); }
+}

@@ -62,7 +62,7 @@ export function messagesFor(state, now) {
     const today = scoreOf(slotsFor(state, t.date, t.weekday));
     out.push({
       title: 'Prépare ta journée de demain',
-      body: `Aujourd’hui : ${today.done} sur ${today.total} faits (${today.pct}\u202f%). Coche ce qui reste, puis valide demain.`,
+      body: `Aujourd’hui : ${today.done} sur ${today.total} terminées (${today.pct}\u202f%). Coche ce qui reste, puis valide demain.`,
       url: '/#soir',
       tag: 'soir-' + t.date,
     });
