@@ -56,9 +56,9 @@ test('rappel du soir à 23h (heure de Dakar)', () => {
 });
 
 test('rappel de créneau : modèle ou planning validé', () => {
-  assert.equal(messagesFor(state, new Date('2026-12-14T08:00:00Z'))[0].title, '⏰ 08:00 – Cours I'); // lundi, modèle
-  assert.equal(messagesFor(state, new Date('2026-12-15T08:00:00Z'))[0].title, '⏰ 08:00 – Examen'); // planning validé
-  assert.equal(messagesFor(state, new Date('2026-12-19T08:00:00Z'))[0].title, '⏰ 08:00 – Devoirs'); // samedi
+  assert.equal(messagesFor(state, new Date('2026-12-14T08:00:00Z'))[0].title, '08:00 · Cours I'); // lundi, modèle
+  assert.equal(messagesFor(state, new Date('2026-12-15T08:00:00Z'))[0].title, '08:00 · Examen'); // planning validé
+  assert.equal(messagesFor(state, new Date('2026-12-19T08:00:00Z'))[0].title, '08:00 · Devoirs'); // samedi
   const early = { ...state, settings: { ...state.settings, reminderLead: 10 } };
   assert.equal(messagesFor(early, new Date('2026-12-14T07:50:00Z')).length, 1);
 });

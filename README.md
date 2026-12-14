@@ -2,13 +2,20 @@
 
 Planning quotidien entièrement modifiable, avec :
 
-- **Jour** : la liste des créneaux du jour. Chaque créneau se coche ✓ fait, ½ partiel ou ✗ pas fait. Une barre montre le score et le créneau en cours est mis en évidence.
+- **Jour** : bande de la semaine, puis l'emploi du temps en **liste** ou en **chronologie** (blocs proportionnels à la durée, ligne de l'heure actuelle). Touche une activité pour la modifier sur place. Chaque créneau se coche ✓ fait, ½ partiel ou ✗ pas fait. Une barre montre le score et le créneau en cours est mis en évidence.
 - **Soir** (notification à 23h) : on fait d'abord le **bilan** du jour, puis on **planifie demain**. Le planning de demain part du modèle, et on peut tout changer : heures, activités, ajout ou suppression de créneaux.
 - **Bilan** : taux de réalisation sur 7, 30 ou 90 jours, nombre de jours où l'objectif est atteint, série de jours réussis 🔥, et résultats par activité.
 - **Modèles** : « Lundi → Vendredi » et « Samedi & Dimanche » (repris de tes feuilles), entièrement modifiables. On peut créer d'autres modèles et changer les catégories et leurs couleurs.
 - **Réglages** : heure du rappel du soir, rappels de créneaux (à l'heure ou 5, 10, 15 min avant), seuil de réussite, synchronisation téléphone ↔ PC par code, export et import.
 
 Les heures s'écrivent en 24h : `5h30`, `530` et `05:30` sont toutes acceptées.
+
+## Design
+
+- `docs/direction-design.md` : la direction choisie, celle du « cahier d'horaires » (encre bleue, papier ligné, colonnes Horaire et Activité).
+- `docs/regles-ui-ux.md` : les règles anti « look IA », avec nos ajouts (section 8).
+- `public/tokens.css` : les seules valeurs (couleurs, polices, espacements) utilisées par l'interface.
+- `tools/gen-icons.py` : regénère l'icône « 5:20 ».
 
 ## Architecture
 

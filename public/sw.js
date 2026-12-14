@@ -1,6 +1,6 @@
 // Service worker : fonctionnement hors ligne + notifications push.
-const CACHE = 'planning-v1';
-const SHELL = ['/', '/index.html', '/app.js', '/shared.js', '/style.css', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/badge.png'];
+const CACHE = 'planning-v2';
+const SHELL = ['/', '/index.html', '/app.js', '/shared.js', '/style.css', '/tokens.css', '/icons.js', '/fonts/literata-var.woff2', '/fonts/atkinson-400.woff2', '/fonts/atkinson-700.woff2', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/badge.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

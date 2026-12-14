@@ -61,8 +61,8 @@ export function messagesFor(state, now) {
   if (st.eveningOn !== false && t.hm === (st.eveningTime || '23:00')) {
     const today = scoreOf(slotsFor(state, t.date, t.weekday));
     out.push({
-      title: '🌙 Prépare ta journée de demain',
-      body: `Bilan d'aujourd'hui : ${today.done}/${today.total} faits (${today.pct} %). Coche ce qui reste, puis planifie demain.`,
+      title: 'Prépare ta journée de demain',
+      body: `Aujourd’hui : ${today.done} sur ${today.total} faits (${today.pct}\u202f%). Coche ce qui reste, puis valide demain.`,
       url: '/#soir',
       tag: 'soir-' + t.date,
     });
@@ -73,8 +73,8 @@ export function messagesFor(state, now) {
     for (const s of slotsFor(state, t.date, t.weekday)) {
       if (toMin(s.start) - lead === t.min) {
         out.push({
-          title: `⏰ ${s.start} – ${s.title}`,
-          body: lead > 0 ? `Dans ${lead} min, jusqu'à ${s.end}` : `Maintenant, jusqu'à ${s.end}`,
+          title: `${s.start} · ${s.title}`,
+          body: lead > 0 ? `Dans ${lead}\u202fmin, jusqu’à ${s.end}` : `Maintenant, jusqu’à ${s.end}`,
           url: '/#jour',
           tag: 'slot-' + t.date + '-' + s.start,
         });
@@ -131,8 +131,8 @@ export default {
 
     if (kind === 'test' && request.method === 'POST') {
       const sent = await pushToUser(env, id, {
-        title: '✅ Notifications actives',
-        body: 'Tu recevras le rappel du soir et les rappels de créneaux.',
+        title: 'Rappel d’essai',
+        body: 'Les rappels arrivent bien sur cet appareil.',
         url: '/#jour',
         tag: 'test',
       });
