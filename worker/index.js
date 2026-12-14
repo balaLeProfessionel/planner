@@ -5,6 +5,8 @@
 
 import { sendPush } from './webpush.js';
 import { msg } from './messages.js';
+import { handleAccount } from './account.js';
+import { mailReady } from './mail.js';
 import { mergeStates, slotsFor, localParts, toMin, scoreOf } from '../public/shared.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -87,13 +89,14 @@ export function messagesFor(state, now) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const p = url.pathname;
 
     if (!p.startsWith('/api/')) return env.ASSETS.fetch(request);
 
-    if (p === '/api/health') return json({ ok: true, push: !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) });
+    if (p === '/api/health') return json({ ok: true, push: !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY), mail: mailReady(env) });
+    if (/^\/api\/(auth\/|me$|admin\/|announcement$)/.test(p)) return handleAccount(request, env, ctx, p, pushToUser);
     if (p === '/api/vapid') return json({ publicKey: env.VAPID_PUBLIC_KEY || null });
 
     const m = p.match(/^\/api\/(state|sub|test)\/([^/]+)$/);

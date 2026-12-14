@@ -18,6 +18,29 @@ Les heures s'écrivent en 24h : `5h30`, `530` et `05:30` sont toutes acceptées.
 - Thème : automatique, clair ou sombre, et couleur d'accent au choix (6 proposées ou couleur libre). `public/theme.js` ajuste la couleur si besoin pour garder un texte lisible.
 - Couleurs selon la règle 60-30-10 : 60 % fond (`--paper`), 30 % surface teintée par l'accent (`--surface` : bande d'en-tête, onglets, en-têtes de tableaux, panneau), 10 % au plus d'accent (`--ink` : actions principales, onglet actif, heure actuelle).
 
+## Compte facultatif (connexion par email)
+
+Personne n'est obligé de créer un compte : sans compte, l'app marche comme avant (données sur l'appareil, synchro par code).
+Avec un compte, on reçoit un code à 6 chiffres par email (pas de mot de passe) et on retrouve ses plannings sur n'importe quel appareil.
+
+Mise en route :
+1. Créer un compte sur [Resend](https://resend.com), y vérifier son nom de domaine, puis créer une clé API.
+2. `npx wrangler secret put RESEND_API_KEY` (coller la clé).
+3. Dans `wrangler.toml`, remplir `MAIL_FROM` (ex. `Mon Planning <connexion@ton-domaine.com>`).
+4. Mettre à jour la base : `npm run db:init` (ajoute les nouvelles tables sans toucher aux données).
+
+En local, `DEV_MAIL=1` dans `.dev.vars` affiche le code dans le terminal de `npm run dev` au lieu de l'envoyer.
+
+Sécurité : codes valables 10 minutes, 5 essais par code, 3 codes par quart d'heure et par adresse ; le serveur ne garde que l'empreinte des codes et des jetons de session.
+
+## Administration
+
+Plus › Administration n'apparaît que pour les emails listés dans `ADMIN_EMAILS` (`wrangler.toml`, séparés par des virgules), une fois connecté avec l'un d'eux. On y trouve :
+- les chiffres : utilisateurs, actifs sur 7 et 30 jours, comptes, rappels activés, Premium en cours ;
+- la recherche d'un compte par email, avec offre ou prolongation de Premium (1 mois, 1 an) et retrait ;
+- les annonces : un texte affiché en haut de l'écran Jour chez tout le monde, avec envoi en notification si on le souhaite ;
+- les paiements : prévus pour plus tard (voir `docs/abonnement.md`).
+
 ## À propos : à compléter
 
 Remplis l'objet `AUTEUR` en haut de `public/pages.js` (nom de l'éditeur, présentation, contact). Les champs vides ne s'affichent pas.

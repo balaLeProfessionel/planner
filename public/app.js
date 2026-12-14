@@ -1,8 +1,9 @@
 import { toMin, fromMin, templateFor, scoreOf, mergeStates } from './shared.js';
 import { icon } from './icons.js';
 import { pagePlus, pageAide, pageTemps, pageApropos } from './pages.js';
+import { viewAdmin } from './admin.js';
 import { t, q, fmtDate, fmtPct, setLang, detectLang, lang, LANGS } from './i18n.js';
-import { applyTheme, ACCENTS, DEFAULT_THEME, paletteFor, isValidHex, resolveMode } from './theme.js';
+import { applyTheme, ACCENTS, DEFAULT_THEME, OLD_DEFAULT, paletteFor, isValidHex, resolveMode } from './theme.js';
 
 /* ------------------------------------------------------------------ *
  *  Données par défaut (reprises des feuilles manuscrites)            *
@@ -107,6 +108,48 @@ async function syncNow() {
   } catch {
     setSync('error');
   }
+}
+
+/* ---------- Compte facultatif (connexion par code reçu par email) ---------- */
+let session = (() => { try { return JSON.parse(localStorage.getItem('planning.session')); } catch { return null; } })();
+let me = null; // { email, userId, isAdmin, premiumUntil } une fois vérifié par le serveur
+const saveSession = (x) => { session = x; if (x) localStorage.setItem('planning.session', JSON.stringify(x)); else localStorage.removeItem('planning.session'); };
+
+async function api(path, { method = 'GET', body } = {}) {
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  if (session?.token) headers.Authorization = `Bearer ${session.token}`;
+  const r = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && session) { saveSession(null); me = null; }
+  if (!r.ok) throw new Error(data.error || String(r.status));
+  return data;
+}
+async function refreshMe() {
+  if (!session?.token || !server.ok) return;
+  try { me = await api('/api/me'); } catch { me = null; }
+}
+
+// Cet appareil rejoint les données d'un identifiant (compte ou code d'un autre appareil) en gardant ses changements.
+async function adoptUserId(id) {
+  if (id === syncId) return;
+  const r = await fetch(`/api/state/${id}`); const { state } = await r.json();
+  syncId = id; localStorage.setItem('planning.syncId', id);
+  if (state) S = mergeStates(S, state);
+  persist();
+  if ('Notification' in window && Notification.permission === 'granted' && server.push) await subscribePush().catch(() => {});
+}
+
+/* ---------- Annonce de l'éditeur ---------- */
+let announcement = null;
+async function loadAnnouncement() {
+  try { const r = await fetch('/api/announcement', { cache: 'no-store' }); announcement = (await r.json()).announcement; } catch { announcement = null; }
+}
+function announcementHTML() {
+  const a = announcement;
+  if (!a || localStorage.getItem('planning.annSeen') === String(a.id)) return '';
+  return `<aside class="notice ann" aria-label="${t('ann.title')}"><p>${esc(a.text)}</p>
+    <button type="button" class="btn btn-quiet" id="annClose">${t('ann.close')}</button></aside>`;
 }
 
 async function checkServer() {
@@ -480,6 +523,7 @@ function viewJour(params) {
       </nav>
     </div>
     ${weekStripHTML(date)}
+    ${date === today() ? announcementHTML() : ''}
     <div id="score">${scoreHTML(day)}</div>
     ${lateHint ? `<p class="notice">${t('jour.late')}</p>` : ''}
     ${!day.planned && day.slots.length ? `<p class="hint">${esc(t('jour.fromTpl', { name: q(tplName) }))}</p>` : ''}
@@ -506,6 +550,7 @@ function viewJour(params) {
   if (mode === 'timeline' && date === today() && !viewJour.scrolled) { viewJour.scrolled = true; $('.tl-now')?.scrollIntoView({ block: 'center' }); }
   $('#note').oninput = (e) => { materialize(date).note = e.target.value; touch(date); };
   $('#toNote').onclick = () => { $('#note').scrollIntoView({ block: 'center' }); $('#note').focus({ preventScroll: true }); };
+  $('#annClose')?.addEventListener('click', () => { localStorage.setItem('planning.annSeen', String(announcement.id)); $('.ann').remove(); });
   $('#obDone')?.addEventListener('click', () => { localStorage.setItem('planning.onboarded', '1'); $('.onboarding').remove(); });
 }
 
@@ -848,9 +893,7 @@ function viewReglages() {
     try {
       const r = await fetch(`/api/state/${code}`); const { state } = await r.json();
       if (!state) return toast(t('set.codeNone'));
-      syncId = code; localStorage.setItem('planning.syncId', code);
-      S = mergeStates(S, state); persist();
-      if ('Notification' in window && Notification.permission === 'granted' && server.push) await subscribePush();
+      await adoptUserId(code);
       await syncNow(); applyPrefs(); toast(t('set.linked')); render();
     } catch { toast(t('set.linkFail')); }
   };
@@ -877,6 +920,91 @@ function viewReglages() {
 }
 
 const crumb = () => `<p class="crumb"><a href="#plus">${icon('left', 'i-flip')}${t('tab.plus')}</a></p>`;
+
+/* ------------------------------------------------------------------ *
+ *  Vue : Compte (facultatif)                                         *
+ * ------------------------------------------------------------------ */
+const pendingLogin = { email: '' };
+function viewCompte() {
+  const head = `${crumb()}<div class="pagehead"><div><h1 tabindex="-1">${t('title.compte')}</h1></div></div>`;
+  const v = $('#view');
+  if (session?.token) {
+    const until = me?.premiumUntil;
+    v.innerHTML = `${head}
+      <section class="block">
+        <p><strong>${esc(t('acc.on', { email: session.email }))}</strong></p>
+        <p class="hint">${t('acc.onHint')}</p>
+        ${until ? `<p>${t('acc.premium', { date: longDate(ymd(new Date(until))) })}</p>` : ''}
+      </section>
+      <section class="block">
+        <p class="hint">${t('acc.logoutHint')}</p>
+        <div class="actions"><button type="button" class="btn" id="logout">${t('acc.logout')}</button></div>
+      </section>`;
+    $('#logout').onclick = async () => {
+      try { await api('/api/auth/logout', { method: 'POST' }); } catch {}
+      saveSession(null); me = null;
+      // Nouveau code de synchro : l'appareil garde ses plannings mais ne partage plus ceux du compte.
+      syncId = Array.from(crypto.getRandomValues(new Uint8Array(15)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 24);
+      localStorage.setItem('planning.syncId', syncId);
+      if (pushOn() || ('Notification' in window && Notification.permission === 'granted' && server.push)) await subscribePush().catch(() => {});
+      S.meta = { templates: Date.now(), categories: Date.now(), settings: Date.now() }; persist(); syncNow();
+      toast(t('acc.loggedOut')); render();
+    };
+    return;
+  }
+  const step = pendingLogin.email ? 'code' : 'email';
+  v.innerHTML = `${head}
+    <p>${t('acc.why')}</p>
+    ${!server.ok ? `<p class="notice">${t('acc.offline')}</p>` : !server.mail ? `<p class="notice">${t('acc.err.mail_off')}</p>` : ''}
+    <form class="block form" id="accForm" novalidate>
+      ${step === 'email' ? `
+        <label class="field"><span>${t('acc.email')}</span>
+          <input type="email" id="accEmail" dir="ltr" autocomplete="email" inputmode="email" required></label>
+        <p class="field-error" id="accErr" hidden></p>
+        <div class="actions"><button type="submit" class="btn btn-primary">${t('acc.send')}</button></div>`
+      : `
+        <p>${esc(t('acc.sent', { email: pendingLogin.email }))}</p>
+        <label class="field"><span>${t('acc.code')}</span>
+          <input id="accCode" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" required></label>
+        <p class="field-error" id="accErr" hidden></p>
+        <div class="actions">
+          <button type="submit" class="btn btn-primary">${t('acc.verify')}</button>
+          <button type="button" class="btn btn-quiet" id="accResend">${t('acc.resend')}</button>
+          <button type="button" class="btn btn-quiet" id="accOther">${t('acc.other')}</button>
+        </div>`}
+    </form>`;
+  const errBox = $('#accErr');
+  const showErr = (code, el) => { errBox.textContent = t('acc.err.' + code) === 'acc.err.' + code ? t('acc.err.net') : t('acc.err.' + code); errBox.hidden = false; el?.focus(); };
+  const send = async (email) => {
+    await api('/api/auth/start', { method: 'POST', body: { email, lang: lang().code } });
+    pendingLogin.email = email; viewCompte(); $('#accCode')?.focus();
+  };
+  if (step === 'email') {
+    $('#accEmail').focus();
+    $('#accForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const email = $('#accEmail').value.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return showErr('email', $('#accEmail'));
+      try { await send(email); } catch (err) { showErr(err.message, $('#accEmail')); }
+    };
+  } else {
+    $('#accOther').onclick = () => { pendingLogin.email = ''; viewCompte(); };
+    $('#accResend').onclick = async () => { try { await send(pendingLogin.email); } catch (err) { showErr(err.message); } };
+    $('#accForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const code = $('#accCode').value.replace(/\D/g, '');
+      if (code.length !== 6) return showErr('wrong_code', $('#accCode'));
+      try {
+        const r = await api('/api/auth/verify', { method: 'POST', body: { email: pendingLogin.email, code, syncId } });
+        saveSession({ token: r.token, email: r.email });
+        pendingLogin.email = '';
+        await adoptUserId(r.userId);
+        await syncNow(); await refreshMe(); applyPrefs();
+        toast(t('acc.welcome', { email: r.email })); render();
+      } catch (err) { showErr(err.message, $('#accCode')); }
+    };
+  }
+}
 
 /* ------------------------------------------------------------------ *
  *  Vue : Langue et apparence                                         *
@@ -1009,9 +1137,10 @@ function localTick() {
  *  Routeur                                                           *
  * ------------------------------------------------------------------ */
 const routes = { jour: viewJour, plan: viewPlan, soir: viewSoir, stats: viewStats, modeles: viewModeles, reglages: viewReglages,
-  look: viewLook,
-  plus: () => viewPage(pagePlus()), aide: () => viewPage(pageAide()), temps: () => viewPage(pageTemps()), apropos: () => viewPage(pageApropos()) };
-const UNDER_PLUS = ['plus', 'reglages', 'look', 'aide', 'temps', 'apropos'];
+  look: viewLook, compte: viewCompte,
+  admin: () => (me?.isAdmin ? viewAdmin($('#view'), { api, toast, crumb }) : (location.hash = '#plus')),
+  plus: () => viewPage(pagePlus({ admin: !!me?.isAdmin })), aide: () => viewPage(pageAide()), temps: () => viewPage(pageTemps()), apropos: () => viewPage(pageApropos()) };
+const UNDER_PLUS = ['plus', 'reglages', 'look', 'compte', 'admin', 'aide', 'temps', 'apropos'];
 function viewPage(html) { $('#view').innerHTML = html; }
 
 function render() {
@@ -1045,6 +1174,7 @@ function chrome() {
 
 // Langue et apparence : réglages synchronisés, copiés dans localStorage pour l'affichage avant chargement.
 function applyPrefs() {
+  if (S.settings.theme?.accent === OLD_DEFAULT) S.settings.theme.accent = DEFAULT_THEME.accent; // ancien bleu → bleu nuit du logo
   const code = S.settings.lang || localStorage.getItem('planning.lang') || detectLang();
   if (code !== lang().code || document.documentElement.lang !== code) setLang(code);
   applyTheme(S.settings.theme || DEFAULT_THEME);
@@ -1069,4 +1199,8 @@ setInterval(localTick, 20000);
 setInterval(() => {
   if (!document.hidden && (location.hash.startsWith('#jour') || !location.hash) && !document.activeElement?.matches('input, textarea, select, button')) render();
 }, 60000);
-checkServer().then(() => { syncNow(); if (location.hash.startsWith('#reglages')) render(); });
+checkServer().then(async () => {
+  syncNow();
+  if (server.ok) await Promise.all([refreshMe(), loadAnnouncement()]);
+  if (!document.activeElement?.matches('input, textarea, select')) render();
+});

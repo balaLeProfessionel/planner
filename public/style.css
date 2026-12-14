@@ -410,3 +410,15 @@ input.hm, code, .tt-time, .tl-time { unicode-bidi: isolate; }
 .preview .tt-row { border-bottom: 0; }
 .preview .btn { justify-self: start; pointer-events: none; }
 #view fieldset:has(> legend.h2) { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+/* ---------- Annonce, compte, administration ---------- */
+.ann { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s4); }
+.ann p { margin: 0; max-width: var(--measure); }
+.h3 { font-family: var(--font-hand); font-size: var(--fs-md); font-weight: 600; margin: var(--s5) 0 var(--s2); }
+.admin-users, .admin-ann { list-style: none; margin: var(--s3) 0 0; padding: 0; }
+.admin-users li, .admin-ann li { border-top: 1px solid var(--rule); padding: var(--s3) 0; }
+.admin-users p, .admin-ann p { margin: 0 0 var(--s1); }
+.au-mail { font-weight: 700; overflow-wrap: anywhere; }
+.admin-users .actions { margin: var(--s2) 0 0; }
+.admin-stats th { width: auto; white-space: normal; }
+.admin-stats th .hint { display: block; font-size: var(--fs-sm); }

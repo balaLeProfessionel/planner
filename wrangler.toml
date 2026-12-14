@@ -18,3 +18,9 @@ crons = ["* * * * *"]          # chaque minute : rappel du soir + rappels de cr�
 VAPID_PUBLIC_KEY = "A_REMPLACER" # donné par : npm run vapid
 VAPID_SUBJECT = "mailto:toi@example.com"
 # VAPID_PRIVATE_KEY est un secret : npx wrangler secret put VAPID_PRIVATE_KEY
+
+# Administration : emails autorisés à ouvrir Plus › Administration (séparés par des virgules)
+ADMIN_EMAILS = ""
+# Emails de connexion, envoyés par Resend : adresse d'un domaine vérifié chez Resend
+MAIL_FROM = ""   # ex. "Mon Planning <connexion@ton-domaine.com>"
+# RESEND_API_KEY est un secret : npx wrangler secret put RESEND_API_KEY

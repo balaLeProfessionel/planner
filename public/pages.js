@@ -18,15 +18,17 @@ const head = (title, sub) => `${back()}<div class="pagehead"><div><h1 tabindex="
 const defs = (list) => `<dl class="defs">${list.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
 
 /* ---------- Plus ---------- */
-export function pagePlus() {
+export function pagePlus({ admin = false } = {}) {
   const item = (id, ic) => `<li><a href="#${id}">${icon(ic)}<span><strong>${t('title.' + id)}</strong><span>${t('plus.' + id)}</span></span>${icon('right', 'i-flip')}</a></li>`;
   return `<div class="pagehead"><div><h1 tabindex="-1">${t('title.plus')}</h1></div></div>
   <ul class="menu">
     ${item('reglages', 'settings')}
+    ${item('compte', 'user')}
     ${item('look', 'palette')}
     ${item('aide', 'help')}
     ${item('temps', 'clock')}
     ${item('apropos', 'info')}
+    ${admin ? item('admin', 'shield') : ''}
   </ul>`;
 }
 

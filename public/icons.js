@@ -21,6 +21,8 @@ const P = {
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.8h.01"/>',
   tomorrow: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8.5 15h6.5M12.5 12.5L15 15l-2.5 2.5"/>',
   palette: '<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7h2A4.5 4.5 0 0 0 20.5 10c0-3.6-3.8-6.5-8.5-6.5z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.8" r="1"/>',
+  user: '<circle cx="12" cy="8.5" r="3.75"/><path d="M4.5 20c1-3.6 4-5.5 7.5-5.5s6.5 1.9 7.5 5.5"/>',
+  shield: '<path d="M12 3.5l7 2.75v5.25c0 4.25-3 7.6-7 9-4-1.4-7-4.75-7-9V6.25z"/><path d="M9 12l2.25 2.25L15.5 10"/>',
   note: '<path d="M5.5 4.5h9l4 4v11h-13z"/><path d="M14.5 4.5v4h4M8.5 12.5h7M8.5 16h5"/>',
 };
 // cls 'i-flip' : flèche retournée quand la page s'écrit de droite à gauche (arabe).

@@ -17,22 +17,25 @@
      10 % --ink     : actions principales, onglet actif, heure actuelle, éléments sélectionnés
      --surface est dérivée de l'accent (theme.js) pour que les trois tons restent accordés. */
 
-  /* Accent (10 %) : l'encre bleue par défaut, personnalisable */
-  --ink: #1f3d8a;
-  --ink-strong: #162c66;
-  --ink-wash: #e8edf8;      /* fond très léger, ligne en cours */
+  /* Accent (10 %) : le bleu nuit du logo par défaut, personnalisable.
+     Toute la palette en découle : surfaces teintées de la même teinte, textes légèrement bleutés,
+     « Terminé » dans la teinte menthe du logo. Contrastes vérifiés par npm test. */
+  --ink: #02153e;
+  --ink-strong: #010a1f;
+  --ink-wash: #e1e8f6;      /* ligne en cours, survols */
   --on-ink: #ffffff;
+  --brand-mint: #3de8b0;    /* menthe du logo : jamais pour du texte sur fond clair */
 
-  /* Neutres (4 seulement) */
-  --paper: #fbfbfa;          /* fond (60 %) */
-  --surface: #eef1f7;        /* surface secondaire (30 %) */
+  /* Neutres */
+  --paper: #fafbfc;          /* fond (60 %) */
+  --surface: #eaedf3;        /* surface secondaire (30 %) */
   --sheet: #ffffff;          /* champs, boutons, blocs de la chronologie */
-  --rule: #d9dde4;           /* lignes du cahier, bordures */
-  --text: #1b1f27;
-  --text-soft: #535b69;      /* contraste 6.9:1 sur --paper */
+  --rule: #d6dbe4;           /* lignes du cahier, bordures */
+  --text: #141c2e;
+  --text-soft: #4c566a;      /* 7:1 sur --paper, 6:1 sur --surface */
 
   /* États (toujours accompagnés d'une icône + texte) */
-  --done: #2f6f3e;
+  --done: #0f6b50;           /* teinte menthe du logo, assombrie pour rester lisible */
   --partial: #8a5a00;
   --missed: #a3302a;
 
@@ -71,17 +74,17 @@
 /* Sombre : choisi dans Plus › Langue et apparence (ou automatique, voir theme.js) */
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --ink: #9db4f0;
-    --ink-strong: #c3d1f7;
-    --ink-wash: #1c2640;
-    --on-ink: #0f1a36;
-    --paper: #12151b;
-    --surface: #1a2131;
-    --sheet: #1d222c;
-    --rule: #2c3240;
-    --text: #e6e8ec;
-    --text-soft: #a3abb9;
-    --done: #7cc28d;
+    --ink: #91b0f3;
+    --ink-strong: #b2c8f7;
+    --ink-wash: #1b2846;
+    --on-ink: #0b1120;
+    --paper: #0b1120;          /* nuit du logo, à peine éclaircie */
+    --surface: #151e32;
+    --sheet: #141c2e;
+    --rule: #283350;
+    --text: #e7eaf1;
+    --text-soft: #a7b0c2;
+    --done: #5fd9a8;           /* menthe du logo */
     --partial: #e0b05a;
     --missed: #ef8a83;
     --shadow: 0 2px 8px rgb(0 0 0 / 0.5);

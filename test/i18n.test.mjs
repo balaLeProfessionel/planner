@@ -5,7 +5,7 @@ import en from '../public/i18n/en.js';
 import ar from '../public/i18n/ar.js';
 import es from '../public/i18n/es.js';
 import { messagesFor } from '../worker/index.js';
-import { paletteFor, contrast } from '../public/theme.js';
+import { paletteFor, contrast, PAPER, DEFAULT_THEME } from '../public/theme.js';
 
 const shape = (v) => (Array.isArray(v) ? `array:${v.length}` : typeof v === 'object' ? 'plural' : typeof v);
 const vars = (v) => [...JSON.stringify(v).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
@@ -31,13 +31,31 @@ test('notifications serveur dans la langue de l’utilisateur', () => {
 });
 
 test('thème : contraste lisible quelle que soit la couleur choisie', () => {
-  const PAPER = { light: '#fbfbfa', dark: '#12151b' };
+  const TEXT = { light: '#141c2e', dark: '#e7eaf1' }, SOFT = { light: '#4c566a', dark: '#a7b0c2' };
   for (const accent of ['#1f3d8a', '#1f6b4a', '#ffeb3b', '#00ff00', '#ff69b4', '#000000', '#ffffff', '#777777']) {
     for (const mode of ['light', 'dark']) {
       const p = paletteFor(accent, mode);
       assert.ok(contrast(p.ink, PAPER[mode]) >= 4.5, `${accent} ${mode} accent/fond`);
       assert.ok(contrast(p.onInk, p.ink) >= 4.5, `${accent} ${mode} texte sur accent`);
-      assert.ok(contrast(mode === 'light' ? '#1b1f27' : '#e6e8ec', p.surface) >= 7, `${accent} ${mode} texte sur surface`);
+      assert.ok(contrast(TEXT[mode], p.surface) >= 7, `${accent} ${mode} texte sur surface`);
+      assert.ok(contrast(SOFT[mode], p.surface) >= 4.5, `${accent} ${mode} texte secondaire sur surface`);
+      assert.ok(contrast(TEXT[mode], p.wash) >= 7, `${accent} ${mode} texte sur ligne en cours`);
+    }
+  }
+});
+
+test('palette par défaut (tokens.css) = bleu nuit du logo, cohérente avec theme.js', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../public/tokens.css', import.meta.url), 'utf8');
+  const [light, dark] = css.split(':root[data-theme="dark"]');
+  const v = (block, name) => block.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`))[1];
+  for (const [mode, block] of [['light', light], ['dark', dark]]) {
+    const p = paletteFor(DEFAULT_THEME.accent, mode);
+    assert.equal(v(block, 'paper'), PAPER[mode], `${mode} paper`);
+    for (const [k, name] of [['ink', 'ink'], ['surface', 'surface'], ['wash', 'ink-wash'], ['onInk', 'on-ink']]) assert.equal(v(block, name), p[k], `${mode} ${name}`);
+    const paper = v(block, 'paper'), surface = v(block, 'surface'), sheet = v(block, 'sheet');
+    for (const name of ['text', 'text-soft', 'done', 'partial', 'missed']) {
+      for (const bg of [paper, surface, sheet]) assert.ok(contrast(v(block, name), bg) >= 4.5, `${mode} ${name} sur ${bg}`);
     }
   }
 });

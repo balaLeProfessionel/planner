@@ -1,6 +1,6 @@
 // Service worker : fonctionnement hors ligne + notifications push.
-const CACHE = 'planning-v5';
-const SHELL = ['/', '/index.html', '/app.js', '/shared.js', '/style.css', '/tokens.css', '/icons.js', '/pages.js', '/i18n.js', '/theme.js', '/i18n/fr.js', '/i18n/en.js', '/i18n/ar.js', '/i18n/es.js', '/fonts/naskh-arabic.woff2', '/fonts/literata-var.woff2', '/fonts/atkinson-400.woff2', '/fonts/atkinson-700.woff2', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/badge.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png', '/favicon.ico'];
+const CACHE = 'planning-v7';
+const SHELL = ['/', '/index.html', '/app.js', '/shared.js', '/style.css', '/tokens.css', '/icons.js', '/pages.js', '/admin.js', '/i18n.js', '/theme.js', '/i18n/fr.js', '/i18n/en.js', '/i18n/ar.js', '/i18n/es.js', '/fonts/naskh-arabic.woff2', '/fonts/literata-var.woff2', '/fonts/atkinson-400.woff2', '/fonts/atkinson-700.woff2', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/badge.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png', '/favicon.ico'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
