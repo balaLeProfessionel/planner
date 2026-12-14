@@ -54,6 +54,7 @@
 
   /* Tactile */
   --hit: 44px;
+  --hit-sm: 32px;   /* points d'insertion entre les lignes */
 
   /* Mise en page */
   --measure: 40rem;

@@ -205,28 +205,47 @@ function editorHTML(slots, uidp) {
   const opts = (sel) => S.categories.map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
   if (!slots.length) {
     return `<p class="empty">Aucun créneau pour l’instant. Ajoute le premier, par exemple « 05:20 – 06:20, Coran ».</p>
-      <div class="actions"><button type="button" class="btn" data-act="add">${icon('plus')}Ajouter un créneau</button></div>`;
+      <div class="actions"><button type="button" class="btn" data-act="add" data-at="0">${icon('plus')}Ajouter un créneau</button></div>`;
   }
-  return `<ol class="edlist">` + slots.map((s, i) => {
+  const name = (s) => `« ${esc(s.title || 'créneau sans titre')} »`;
+  // Point d'insertion à la position p (avant slots[p]) : au-dessus / en dessous de chaque ligne.
+  const ins = (p) => {
+    const where = p === 0 ? `avant ${name(slots[0])}` : p === slots.length ? `après ${name(slots[p - 1])}` : `entre ${name(slots[p - 1])} et ${name(slots[p])}`;
+    return `<li class="ins"><button type="button" class="ins-btn" data-act="add" data-at="${p}" aria-label="Insérer un créneau ${where}">${icon('plus')}<span>Insérer ici</span></button></li>`;
+  };
+  return `<ol class="edlist">` + ins(0) + slots.map((s, i) => {
     const id = `${uidp}-${i}`;
     return `<li class="ed${bad[s.id] ? ' bad' : ''}" data-i="${i}">
+      <div class="ed-cat">
+        <label class="field grow"><span>Catégorie</span><select data-f="category">${opts(s.category)}</select></label>
+        <button type="button" class="btn-icon" data-act="del" aria-label="Supprimer ${name(s)}">${icon('trash')}</button>
+      </div>
       <div class="ed-times">
         <label class="field"><span>Début</span>
           <input class="hm" id="${id}-s" inputmode="numeric" maxlength="5" data-f="start" value="${s.start}" ${bad[s.id] ? `aria-describedby="${id}-e"` : ''}></label>
         <label class="field"><span>Fin</span>
           <input class="hm" id="${id}-f" inputmode="numeric" maxlength="5" data-f="end" value="${s.end}"></label>
-        <label class="field grow"><span>Catégorie</span><select data-f="category">${opts(s.category)}</select></label>
-        <button type="button" class="btn-icon" data-act="del" aria-label="Supprimer « ${esc(s.title || 'ce créneau')} »">${icon('trash')}</button>
+        <label class="field grow"><span>Activité</span>
+          <input class="title" data-f="title" value="${esc(s.title)}" placeholder="Ex. Révision Coran"></label>
       </div>
-      <label class="field"><span>Activité</span>
-        <input class="title" data-f="title" value="${esc(s.title)}" placeholder="Ex. Révision Coran"></label>
       ${bad[s.id] ? `<p class="field-error" id="${id}-e">${esc(bad[s.id])}</p>` : ''}
-    </li>`;
+    </li>` + ins(i + 1);
   }).join('') + `</ol>
     <div class="actions">
-      <button type="button" class="btn" data-act="add">${icon('plus')}Ajouter un créneau</button>
       <button type="button" class="btn btn-quiet" data-act="sort">${icon('sort')}Trier par heure</button>
     </div>`;
+}
+
+// Horaires proposés pour un créneau inséré entre `prev` et `next` :
+// on remplit le trou s'il y en a un, sinon 30 min après `prev` (à ajuster).
+function newSlotTimes(prev, next) {
+  if (prev && next) {
+    const a = toMin(prev.end), b = toMin(next.start);
+    return { start: prev.end, end: b > a ? next.start : fromMin(Math.min(a + 30, 1439)) };
+  }
+  if (next) { const b = toMin(next.start); return { start: fromMin(Math.max(b - 60, 0)), end: next.start }; }
+  if (prev) { const a = toMin(prev.end); return { start: prev.end, end: fromMin(Math.min(a + 60, 1439)) }; }
+  return { start: '08:00', end: '09:00' };
 }
 
 let editorSeq = 0;
@@ -265,13 +284,13 @@ function mountEditor(box, slots, onChange) {
       toast(`« ${removed.title || 'Créneau'} » supprimé.`, { label: 'Annuler', run: () => { slots.splice(i, 0, removed); onChange(); draw(); } });
       return;
     }
+    let at = -1;
     if (act === 'add') {
-      const last = [...slots].sort((a, b) => toMin(a.start) - toMin(b.start)).pop();
-      const start = last ? last.end : '08:00';
-      slots.push({ id: uid(), start, end: fromMin(Math.min(toMin(start) + 60, 1439)), title: '', category: 'autre', status: null });
+      at = Math.min(Number(btn.dataset.at ?? slots.length), slots.length);
+      slots.splice(at, 0, { id: uid(), ...newSlotTimes(slots[at - 1], slots[at]), title: '', category: 'autre', status: null });
     } else if (act === 'sort') sortSlots(slots);
     onChange(); draw();
-    if (act === 'add') { const inputs = box.querySelectorAll('input.title'); inputs[inputs.length - 1]?.focus(); }
+    if (act === 'add') box.querySelectorAll('input.title')[at]?.focus();
   };
 }
 
@@ -385,11 +404,11 @@ function openSlotSheet(date, id, after, opener) {
     <div class="sheet-head"><h2 id="sheet-t">Modifier l’activité</h2>
       <button type="button" class="btn-icon" data-close aria-label="Fermer">${icon('cross')}</button></div>
     <p class="hint">${longDate(date)} · ce changement ne touche que ce jour.</p>
-    <label class="field"><span>Activité</span><input name="title" value="${esc(s.title)}" required></label>
+    <label class="field"><span>Catégorie</span><select name="category">${opts}</select></label>
     <div class="ed-times">
       <label class="field"><span>Début</span><input class="hm" name="start" inputmode="numeric" maxlength="5" value="${s.start}"></label>
       <label class="field"><span>Fin</span><input class="hm" name="end" inputmode="numeric" maxlength="5" value="${s.end}"></label>
-      <label class="field grow"><span>Catégorie</span><select name="category">${opts}</select></label>
+      <label class="field grow"><span>Activité</span><input name="title" value="${esc(s.title)}" required></label>
     </div>
     <fieldset class="sheet-status"><legend>As-tu fait cette activité&#8239;?</legend>
       ${STATUS.map(([v, ic, label]) => `<button type="button" class="btn st-choice st-${v}" data-v="${v}" aria-pressed="${status === v}">${icon(ic)}${label}</button>`).join('')}
@@ -427,7 +446,7 @@ function openSlotSheet(date, id, after, opener) {
     toast('Activité modifiée pour ce jour.');
   };
   dlg.showModal();
-  f.title.focus();
+  f.title.focus(); f.title.select();
 }
 
 function announce(msg) { const a = $('#announce'); a.textContent = ''; setTimeout(() => (a.textContent = msg), 50); }
