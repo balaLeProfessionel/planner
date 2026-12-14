@@ -1,0 +1,64 @@
+# Mon Planning (PWA)
+
+Planning quotidien entièrement modifiable, avec :
+
+- **Jour** : la liste des créneaux du jour. Chaque créneau se coche ✓ fait, ½ partiel ou ✗ pas fait. Une barre montre le score et le créneau en cours est mis en évidence.
+- **Soir** (notification à 23h) : on fait d'abord le **bilan** du jour, puis on **planifie demain**. Le planning de demain part du modèle, et on peut tout changer : heures, activités, ajout ou suppression de créneaux.
+- **Bilan** : taux de réalisation sur 7, 30 ou 90 jours, nombre de jours où l'objectif est atteint, série de jours réussis 🔥, et résultats par activité.
+- **Modèles** : « Lundi → Vendredi » et « Samedi & Dimanche » (repris de tes feuilles), entièrement modifiables. On peut créer d'autres modèles et changer les catégories et leurs couleurs.
+- **Réglages** : heure du rappel du soir, rappels de créneaux (à l'heure ou 5, 10, 15 min avant), seuil de réussite, synchronisation téléphone ↔ PC par code, export et import.
+
+Les heures s'écrivent en 24h : `5h30`, `530` et `05:30` sont toutes acceptées.
+
+## Architecture
+
+| Partie | Rôle |
+|---|---|
+| `public/` | L'application (HTML/CSS/JS, sans framework), fonctionne hors ligne |
+| `worker/index.js` | Serveur Cloudflare Worker : synchro (base D1) + cron chaque minute pour les notifications |
+| `worker/webpush.js` | Envoi Web Push chiffré (VAPID), sans dépendance |
+
+Tout tient dans le **plan gratuit** de Cloudflare.
+
+## Mise en ligne (une seule fois, ~10 min, sur ton ordinateur)
+
+Prérequis : [Node.js](https://nodejs.org) et un compte gratuit [Cloudflare](https://dash.cloudflare.com/sign-up).
+
+```bash
+npm install
+npx wrangler login
+npx wrangler d1 create mon-planning      # copie le database_id affiché dans wrangler.toml
+npm run db:init
+npm run vapid                            # affiche 2 clés
+```
+
+1. Dans `wrangler.toml`, colle `VAPID_PUBLIC_KEY` et mets ton e-mail dans `VAPID_SUBJECT`.
+2. Ajoute la clé privée comme secret :
+
+```bash
+npx wrangler secret put VAPID_PRIVATE_KEY
+```
+
+3. Publie :
+
+```bash
+npm run deploy
+```
+
+L'adresse affichée (`https://mon-planning.<toi>.workers.dev`) est ton application.
+
+## Installer sur les appareils
+
+- **Android (Chrome)** : ouvre l'adresse, puis menu ⋮ → « Installer l'application ».
+- **iPhone (Safari, iOS 16.4 ou plus)** : Partager → « Sur l'écran d'accueil ». Ouvre ensuite l'app **depuis l'icône**, sinon les notifications ne marchent pas sur iPhone.
+- **PC** : ouvre l'adresse dans Chrome ou Edge, puis clique sur l'icône d'installation dans la barre d'adresse.
+
+Ensuite, sur chaque appareil : **Réglages → Activer sur cet appareil**, puis **Tester**.
+Pour relier le PC au téléphone : copie le code de synchro du téléphone et colle-le dans les Réglages du PC.
+
+## Développement
+
+```bash
+npm run dev      # http://localhost:8787 ; cron testable via /__scheduled
+npm test
+```

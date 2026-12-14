@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mon Planning</title>
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Planning quotidien modifiable, rappels et bilan">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Planning">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1 id="title">Mon Planning</h1>
+    <span id="sync" class="sync" title="Synchronisation"></span>
+  </header>
+  <main id="view"></main>
+  <nav class="tabs">
+    <a href="#jour" data-tab="jour"><span>📅</span>Jour</a>
+    <a href="#soir" data-tab="soir"><span>🌙</span>Soir</a>
+    <a href="#stats" data-tab="stats"><span>📊</span>Bilan</a>
+    <a href="#modeles" data-tab="modeles"><span>🧩</span>Modèles</a>
+    <a href="#reglages" data-tab="reglages"><span>⚙️</span>Réglages</a>
+  </nav>
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

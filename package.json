@@ -1,0 +1,16 @@
+{
+  "name": "mon-planning",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "vapid": "node tools/gen-vapid.mjs",
+    "dev": "wrangler dev --test-scheduled",
+    "db:init": "wrangler d1 execute mon-planning --remote --file worker/schema.sql",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "http_ece": "^1.2.2",
+    "wrangler": "^4.173.1"
+  }
+}

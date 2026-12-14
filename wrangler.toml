@@ -1,0 +1,20 @@
+name = "mon-planning"
+main = "worker/index.js"
+compatibility_date = "2025-06-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mon-planning"
+database_id = "A_REMPLACER"   # donné par : npx wrangler d1 create mon-planning
+
+[triggers]
+crons = ["* * * * *"]          # chaque minute : rappel du soir + rappels de créneaux
+
+[vars]
+VAPID_PUBLIC_KEY = "A_REMPLACER" # donné par : npm run vapid
+VAPID_SUBJECT = "mailto:toi@example.com"
+# VAPID_PRIVATE_KEY est un secret : npx wrangler secret put VAPID_PRIVATE_KEY
