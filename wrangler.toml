@@ -9,14 +9,14 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "mon-planning"
-database_id = "A_REMPLACER"   # donné par : npx wrangler d1 create mon-planning
+database_id = "034365eb-f2db-4c6c-b09c-bddce00d4ea9" # donné par : npx wrangler d1 create mon-planning
 
 [triggers]
 crons = ["* * * * *"]          # chaque minute : rappel du soir + rappels de créneaux
 
 [vars]
-VAPID_PUBLIC_KEY = "A_REMPLACER" # donné par : npm run vapid
-VAPID_SUBJECT = "mailto:toi@example.com"
+VAPID_PUBLIC_KEY = "BPkV-pwUFoZHUuQ9clFNxss7IVoPreHgYB4fOIIydIN-nQn9v5IQhPgU2UN6ytRI02YRuDkQ2b8nqdNu3WD0je8"
+VAPID_SUBJECT = "mailto:bala.professionnel01@gmail.com"
 # VAPID_PRIVATE_KEY est un secret : npx wrangler secret put VAPID_PRIVATE_KEY
 
 # Administration : emails autorisés à ouvrir Plus › Administration (séparés par des virgules)
