@@ -11,15 +11,22 @@
 :root {
   color-scheme: light;
 
-  /* Couleur de marque : l'encre bleue du stylo */
+  /* Règle 60-30-10 :
+     60 % --paper   : fond de toutes les pages
+     30 % --surface : en-tête, barre d'onglets, semaine, en-têtes de tableaux, panneau, menus
+     10 % --ink     : actions principales, onglet actif, heure actuelle, éléments sélectionnés
+     --surface est dérivée de l'accent (theme.js) pour que les trois tons restent accordés. */
+
+  /* Accent (10 %) : l'encre bleue par défaut, personnalisable */
   --ink: #1f3d8a;
   --ink-strong: #162c66;
   --ink-wash: #e8edf8;      /* fond très léger, ligne en cours */
   --on-ink: #ffffff;
 
   /* Neutres (4 seulement) */
-  --paper: #fbfbfa;          /* fond */
-  --sheet: #ffffff;          /* surfaces */
+  --paper: #fbfbfa;          /* fond (60 %) */
+  --surface: #eef1f7;        /* surface secondaire (30 %) */
+  --sheet: #ffffff;          /* champs, boutons, blocs de la chronologie */
   --rule: #d9dde4;           /* lignes du cahier, bordures */
   --text: #1b1f27;
   --text-soft: #535b69;      /* contraste 6.9:1 sur --paper */
@@ -61,15 +68,16 @@
   --tabbar: 60px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+/* Sombre : choisi dans Plus › Langue et apparence (ou automatique, voir theme.js) */
+:root[data-theme="dark"] {
     color-scheme: dark;
     --ink: #9db4f0;
     --ink-strong: #c3d1f7;
     --ink-wash: #1c2640;
     --on-ink: #0f1a36;
     --paper: #12151b;
-    --sheet: #181c24;
+    --surface: #1a2131;
+    --sheet: #1d222c;
     --rule: #2c3240;
     --text: #e6e8ec;
     --text-soft: #a3abb9;
@@ -78,4 +86,3 @@
     --missed: #ef8a83;
     --shadow: 0 2px 8px rgb(0 0 0 / 0.5);
   }
-}

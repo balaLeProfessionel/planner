@@ -1,6 +1,8 @@
 import { toMin, fromMin, templateFor, scoreOf, mergeStates } from './shared.js';
 import { icon } from './icons.js';
 import { pagePlus, pageAide, pageTemps, pageApropos } from './pages.js';
+import { t, q, fmtDate, fmtPct, setLang, detectLang, lang, LANGS } from './i18n.js';
+import { applyTheme, ACCENTS, DEFAULT_THEME, paletteFor, isValidHex, resolveMode } from './theme.js';
 
 /* ------------------------------------------------------------------ *
  *  Données par défaut (reprises des feuilles manuscrites)            *
@@ -8,49 +10,37 @@ import { pagePlus, pageAide, pageTemps, pageApropos } from './pages.js';
 const uid = () => Math.random().toString(36).slice(2, 10);
 const sl = (start, end, title, category) => ({ id: uid(), start, end, title, category });
 
+// Premier lancement : une semaine d'exemple, dans la langue de l'appareil, à remplacer par ses propres horaires.
 function defaults() {
+  const c = (id) => ({ id, name: t('def.cat.' + id) });
+  const x = (start, end, k, category) => sl(start, end, t('def.s.' + k), category);
   return {
     version: 2,
     meta: { templates: 1, categories: 1, settings: 1 },
-    categories: [
-      { id: 'coran', name: 'Coran' },
-      { id: 'priere', name: 'Prière' },
-      { id: 'cours1', name: 'Cours I' },
-      { id: 'cours2', name: 'Cours II' },
-      { id: 'arabe', name: 'Arabe' },
-      { id: 'repas', name: 'Repas' },
-      { id: 'repos', name: 'Repos' },
-      { id: 'autre', name: 'Autre' },
-    ],
+    categories: ['travail', 'etudes', 'priere', 'sport', 'repas', 'repos', 'perso', 'autre'].map(c),
     templates: [
       {
-        id: 'semaine', name: 'Lundi à vendredi', days: [1, 2, 3, 4, 5],
+        id: 'semaine', name: t('def.tpl.week'), days: [1, 2, 3, 4, 5],
         slots: [
-          sl('05:20', '06:20', 'Révision Coran + prière Fajr', 'coran'),
-          sl('06:25', '08:00', 'Révision Cours I', 'cours1'),
-          sl('08:00', '09:50', 'Cours I', 'cours1'),
-          sl('09:50', '10:20', 'Petit déjeuner + Arabe', 'arabe'),
-          sl('10:20', '12:00', 'Cours I', 'cours1'),
-          sl('12:00', '13:55', 'Déjeuner + Révision Cours II', 'cours2'),
-          sl('13:55', '14:30', 'Prière Dhohr', 'priere'),
-          sl('14:30', '15:00', 'Révision Coran', 'coran'),
-          sl('15:00', '17:25', 'Cours II + Prière', 'cours2'),
-          sl('17:25', '19:00', 'Cours II', 'cours2'),
-          sl('19:00', '19:25', 'Prière + Dîner', 'priere'),
-          sl('19:25', '21:25', 'Révision Coran + Prière', 'coran'),
-          sl('21:25', '23:00', 'Apprendre Cours I et II', 'cours1'),
+          x('07:00', '07:45', 'wake', 'repas'),
+          x('08:00', '12:00', 'work', 'travail'),
+          x('12:00', '13:00', 'lunch', 'repas'),
+          x('13:00', '17:00', 'work', 'travail'),
+          x('17:30', '18:30', 'sport', 'sport'),
+          x('19:30', '20:15', 'dinner', 'repas'),
+          x('20:30', '21:30', 'study', 'etudes'),
+          x('21:30', '22:30', 'free', 'repos'),
         ],
       },
       {
-        id: 'weekend', name: 'Samedi et dimanche', days: [6, 0],
+        id: 'weekend', name: t('def.tpl.weekend'), days: [6, 0],
         slots: [
-          sl('05:20', '06:20', 'Apprendre Coran + Prière', 'coran'),
-          sl('06:25', '08:00', 'Apprendre Coran', 'coran'),
-          sl('08:00', '09:50', 'Cours I / Devoirs', 'cours1'),
-          sl('09:50', '10:20', 'Petit déjeuner + Arabe', 'arabe'),
-          sl('10:20', '12:30', 'Cours I / Certification', 'cours1'),
-          sl('12:30', '14:30', 'Cours / Mosquée + Prière', 'priere'),
-          sl('14:30', '15:10', 'Sieste / Repos', 'repos'),
+          x('08:30', '09:15', 'breakfast', 'repas'),
+          x('09:30', '11:30', 'project', 'perso'),
+          x('11:30', '13:00', 'home', 'perso'),
+          x('13:00', '14:00', 'lunch', 'repas'),
+          x('15:00', '17:00', 'free', 'repos'),
+          x('19:30', '20:15', 'dinner', 'repas'),
         ],
       },
     ],
@@ -61,6 +51,8 @@ function defaults() {
       slotReminders: true,
       reminderLead: 0,
       goalPct: 100,
+      lang: '',
+      theme: { ...DEFAULT_THEME },
     },
     days: {},
   };
@@ -70,6 +62,7 @@ function defaults() {
  *  Stockage local + synchronisation                                  *
  * ------------------------------------------------------------------ */
 const KEY = 'planning.v1';
+setLang(localStorage.getItem('planning.lang') || detectLang()); // avant defaults(), qui est traduit
 let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } })() || defaults();
 
 let syncId = localStorage.getItem('planning.syncId');
@@ -93,14 +86,7 @@ function touch(part) {
   syncTimer = setTimeout(syncNow, 1200);
 }
 
-const SYNC_TEXT = {
-  local: 'Enregistré sur cet appareil',
-  offline: 'Hors ligne : tes changements restent sur l’appareil',
-  busy: 'Synchronisation…',
-  ok: 'Synchronisé',
-  error: 'Synchro impossible : nouvel essai à la prochaine modification',
-};
-function setSync(k) { const el = document.getElementById('sync'); el.textContent = SYNC_TEXT[k]; el.dataset.state = k; }
+function setSync(k) { const el = document.getElementById('sync'); el.textContent = t('sync.' + k); el.dataset.state = k; }
 
 async function syncNow() {
   if (!server.ok) { setSync('local'); return; }
@@ -141,14 +127,15 @@ const parseYmd = (s) => { const [y, m, d] = s.split('-').map(Number); return new
 const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
 const today = () => ymd(new Date());
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-const longDate = (s) => parseYmd(s).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-const weekdayName = (s) => parseYmd(s).toLocaleDateString('fr-FR', { weekday: 'long' });
-const NB = ' '; // espace fine insécable (avant % et :)
-const pct = (n) => `${n}${NB}%`;
-const catName = (id) => (S.categories.find((c) => c.id === id) || { name: 'Autre' }).name;
+const longDate = (s) => fmtDate(parseYmd(s), { weekday: 'long', day: 'numeric', month: 'long' });
+const weekdayName = (s) => fmtDate(parseYmd(s), { weekday: 'long' });
+const pct = fmtPct;
+const catName = (id) => (S.categories.find((c) => c.id === id) || { name: t('cat.other') }).name;
 const sortSlots = (slots) => slots.sort((a, b) => toMin(a.start) - toMin(b.start));
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const DAY_LABELS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mer'], [4, 'Jeu'], [5, 'Ven'], [6, 'Sam'], [0, 'Dim']];
+// Jours courts dans la langue choisie, lundi d'abord (7 janvier 2024 = dimanche).
+const dayShort = (d) => fmtDate(new Date(2024, 0, 7 + d), { weekday: 'short' }).replace('.', '');
+const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 // Message bref, annoncé aux lecteurs d'écran. `action` = { label, run } pour « Annuler ».
 function toast(msg, action) {
@@ -174,7 +161,7 @@ const goalReached = (sc) => sc.total > 0 && sc.pct >= Number(S.settings.goalPct 
 
 function durationText(min) {
   const h = Math.floor(min / 60), m = min % 60;
-  return h ? `${h}${NB}h${m ? ' ' + pad(m) : ''}` : `${m}${NB}min`;
+  return h ? (m ? t('dur.hm', { h, m: pad(m) }) : t('dur.h', { h })) : t('dur.m', { m });
 }
 
 /* ------------------------------------------------------------------ *
@@ -194,9 +181,9 @@ function problems(slots) {
   const sorted = [...slots].sort((a, b) => toMin(a.start) - toMin(b.start));
   const bad = {};
   sorted.forEach((s, i) => {
-    if (toMin(s.end) <= toMin(s.start)) bad[s.id] = 'L’heure de fin doit venir après le début.';
+    if (toMin(s.end) <= toMin(s.start)) bad[s.id] = t('err.endBeforeStart');
     const next = sorted[i + 1];
-    if (next && toMin(next.start) < toMin(s.end)) bad[next.id] = `Commence avant la fin de « ${s.title || 'créneau précédent'} » (${s.end}).`;
+    if (next && toMin(next.start) < toMin(s.end)) bad[next.id] = t('err.overlap', { name: q(s.title || t('err.prevSlot')), end: s.end });
   });
   return bad;
 }
@@ -205,35 +192,36 @@ function editorHTML(slots, uidp) {
   const bad = problems(slots);
   const opts = (sel) => S.categories.map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
   if (!slots.length) {
-    return `<p class="empty">Aucun créneau pour l’instant. Ajoute le premier, par exemple « 05:20 – 06:20, Coran ».</p>
-      <div class="actions"><button type="button" class="btn" data-act="add" data-at="0">${icon('plus')}Ajouter un créneau</button></div>`;
+    return `<p class="empty">${esc(t('ed.empty'))}</p>
+      <div class="actions"><button type="button" class="btn" data-act="add" data-at="0">${icon('plus')}${t('ed.add')}</button></div>`;
   }
-  const name = (s) => `« ${esc(s.title || 'créneau sans titre')} »`;
+  const name = (s) => esc(q(s.title || t('untitledSlot')));
   // Point d'insertion à la position p (avant slots[p]) : au-dessus / en dessous de chaque ligne.
   const ins = (p) => {
-    const where = p === 0 ? `avant ${name(slots[0])}` : p === slots.length ? `après ${name(slots[p - 1])}` : `entre ${name(slots[p - 1])} et ${name(slots[p])}`;
-    return `<li class="ins"><button type="button" class="ins-btn" data-act="add" data-at="${p}" aria-label="Insérer un créneau ${where}">${icon('plus')}<span>Insérer ici</span></button></li>`;
+    const label = p === 0 ? t('ed.insertBefore', { a: name(slots[0]) }) : p === slots.length ? t('ed.insertAfter', { a: name(slots[p - 1]) })
+      : t('ed.insertBetween', { a: name(slots[p - 1]), b: name(slots[p]) });
+    return `<li class="ins"><button type="button" class="ins-btn" data-act="add" data-at="${p}" aria-label="${label}">${icon('plus')}<span>${t('ed.insert')}</span></button></li>`;
   };
   return `<ol class="edlist">` + ins(0) + slots.map((s, i) => {
     const id = `${uidp}-${i}`;
     return `<li class="ed${bad[s.id] ? ' bad' : ''}" data-i="${i}">
       <div class="ed-cat">
-        <label class="field grow"><span>Catégorie</span><select data-f="category">${opts(s.category)}</select></label>
-        <button type="button" class="btn-icon" data-act="del" aria-label="Supprimer ${name(s)}">${icon('trash')}</button>
+        <label class="field grow"><span>${t('ed.category')}</span><select data-f="category">${opts(s.category)}</select></label>
+        <button type="button" class="btn-icon" data-act="del" aria-label="${t('ed.delete', { name: name(s) })}">${icon('trash')}</button>
       </div>
       <div class="ed-times">
-        <label class="field"><span>Début</span>
-          <input class="hm" id="${id}-s" inputmode="numeric" maxlength="5" data-f="start" value="${s.start}" ${bad[s.id] ? `aria-describedby="${id}-e"` : ''}></label>
-        <label class="field"><span>Fin</span>
-          <input class="hm" id="${id}-f" inputmode="numeric" maxlength="5" data-f="end" value="${s.end}"></label>
-        <label class="field grow"><span>Activité</span>
-          <input class="title" data-f="title" value="${esc(s.title)}" placeholder="Ex. Révision Coran"></label>
+        <label class="field"><span>${t('ed.start')}</span>
+          <input class="hm" dir="ltr" id="${id}-s" inputmode="numeric" maxlength="5" data-f="start" value="${s.start}" ${bad[s.id] ? `aria-describedby="${id}-e"` : ''}></label>
+        <label class="field"><span>${t('ed.end')}</span>
+          <input class="hm" dir="ltr" id="${id}-f" inputmode="numeric" maxlength="5" data-f="end" value="${s.end}"></label>
+        <label class="field grow"><span>${t('ed.activity')}</span>
+          <input class="title" data-f="title" value="${esc(s.title)}" placeholder="${esc(t('ed.placeholder'))}"></label>
       </div>
       ${bad[s.id] ? `<p class="field-error" id="${id}-e">${esc(bad[s.id])}</p>` : ''}
     </li>` + ins(i + 1);
   }).join('') + `</ol>
     <div class="actions">
-      <button type="button" class="btn btn-quiet" data-act="sort">${icon('sort')}Trier par heure</button>
+      <button type="button" class="btn btn-quiet" data-act="sort">${icon('sort')}${t('ed.sort')}</button>
     </div>`;
 }
 
@@ -268,7 +256,7 @@ function mountEditor(box, slots, onChange) {
     if (f === 'start' || f === 'end') {
       val = normHM(val);
       if (!val) {
-        toast('Heure non reconnue. Écris par exemple 5h30, 530 ou 17:25.');
+        toast(t('err.badHour'));
         e.target.value = slots[row.dataset.i][f]; e.target.focus(); return;
       }
     }
@@ -282,7 +270,7 @@ function mountEditor(box, slots, onChange) {
       const i = +btn.closest('.ed').dataset.i;
       const [removed] = slots.splice(i, 1);
       onChange(); draw();
-      toast(`« ${removed.title || 'Créneau'} » supprimé.`, { label: 'Annuler', run: () => { slots.splice(i, 0, removed); onChange(); draw(); } });
+      toast(t('ed.deleted', { name: q(removed.title || t('slot')) }), { label: t('cancel'), run: () => { slots.splice(i, 0, removed); onChange(); draw(); } });
       return;
     }
     let at = -1;
@@ -298,31 +286,28 @@ function mountEditor(box, slots, onChange) {
 /* ------------------------------------------------------------------ *
  *  Emploi du temps (tableau Horaire / Activité)                      *
  * ------------------------------------------------------------------ */
-const STATUS = [
-  ['done', 'check', 'Terminé'],
-  ['partial', 'half', 'Partiel'],
-  ['missed', 'cross', 'Pas fait'],
-];
-const STATUS_TEXT = { done: 'terminé', partial: 'partiel', missed: 'pas fait' };
+const STATUS = [['done', 'check'], ['partial', 'half'], ['missed', 'cross']];
+const stLabel = (v) => t(`status.${v}.label`);
+const stText = (v) => t(v ? `status.${v}` : 'status.unset');
 
 function timetableHTML(date, day) {
   if (!day.slots.length) {
-    return `<p class="empty">Rien de prévu ce jour-là. <a href="#plan?d=${date}">Ajoute des créneaux</a> ou choisis un modèle.</p>`;
+    return `<p class="empty">${t('tt.empty', { href: `#plan?d=${date}` })}</p>`;
   }
   const isToday = date === today(); const nm = nowMin();
-  return `<div class="tt-head" aria-hidden="true"><span>Horaire</span><span>Activité</span></div>
+  return `<div class="tt-head" aria-hidden="true"><span>${t('tt.time')}</span><span>${t('tt.activity')}</span></div>
   <ol class="timetable">` + day.slots.map((s) => {
     const now = isToday && toMin(s.start) <= nm && nm < toMin(s.end);
     const left = toMin(s.end) - nm;
     return `<li class="tt-row${now ? ' is-now' : ''}${s.status ? ' is-' + s.status : ''}">
-      <div class="tt-time"><span>${s.start}</span><span>${s.end}</span></div>
-      <button type="button" class="tt-what" data-open="${s.id}" aria-label="Modifier « ${esc(s.title || 'Sans titre')} »">
-        <span class="tt-title">${esc(s.title) || '<em>Sans titre</em>'}</span>
-        <span class="tt-meta">${esc(catName(s.category))}${now ? ` · <strong>en cours, encore ${durationText(left)}</strong>` : ''}${s.status ? ` · ${STATUS_TEXT[s.status]}` : ''}</span>
+      <div class="tt-time" dir="ltr"><span>${s.start}</span><span>${s.end}</span></div>
+      <button type="button" class="tt-what" data-open="${s.id}" aria-label="${esc(t('tt.edit', { name: q(s.title || t('untitled')) }))}">
+        <span class="tt-title">${esc(s.title) || `<em>${t('untitled')}</em>`}</span>
+        <span class="tt-meta">${esc(catName(s.category))}${now ? ` · <strong>${t('tt.nowLeft', { d: durationText(left) })}</strong>` : ''}${s.status ? ` · ${stText(s.status)}` : ''}</span>
         ${s.note ? `<span class="tt-note">${icon('note')}<span>${esc(s.note)}</span></span>` : ''}
       </button>
-      <div class="tt-status" role="group" aria-label="${esc(s.title)} : as-tu fait cette activité&#8239;?">
-        ${STATUS.map(([v, ic, label]) => `<button type="button" class="st st-${v}" data-st="${v}" data-id="${s.id}" aria-pressed="${s.status === v}" aria-label="${label}" title="${label}">${icon(ic)}</button>`).join('')}
+      <div class="tt-status" role="group" aria-label="${esc(t('tt.ask', { title: s.title || t('untitled') }))}">
+        ${STATUS.map(([v, ic]) => `<button type="button" class="st st-${v}" data-st="${v}" data-id="${s.id}" aria-pressed="${s.status === v}" aria-label="${stLabel(v)}" title="${stLabel(v)}">${icon(ic)}</button>`).join('')}
       </div>
     </li>`;
   }).join('') + '</ol>';
@@ -333,12 +318,12 @@ function scoreHTML(day) {
   const checked = sc.total - sc.unset;
   const ok = goalReached(sc);
   let line;
-  if (!sc.total) line = 'Aucune activité prévue.';
-  else if (ok) line = `Objectif atteint : ${pct(sc.pct)} de ce qui était prévu.`;
-  else if (!checked) line = `${sc.total} activités prévues, aucune vérifiée pour l’instant.`;
-  else line = `${pct(sc.pct)} réalisé · ${checked} sur ${sc.total} vérifiées`;
+  if (!sc.total) line = t('score.none');
+  else if (ok) line = t('score.ok', { p: pct(sc.pct) });
+  else if (!checked) line = t('score.unchecked', { n: sc.total });
+  else line = t('score.progress', { p: pct(sc.pct), c: checked, n: sc.total });
   return `<p class="score-line${ok ? ' is-ok' : ''}">${line}</p>
-    <div class="meter" role="meter" aria-label="Réalisation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${sc.pct}"><span style="width:${sc.pct}%"></span></div>`;
+    <div class="meter" role="meter" aria-label="${t('score.meter')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${sc.pct}"><span style="width:${sc.pct}%"></span></div>`;
 }
 
 function bindStatus(box, date, after) {
@@ -353,21 +338,21 @@ function bindStatus(box, date, after) {
     after();
     // garder le focus sur le même bouton après redessin (clavier)
     box.querySelector(`[data-id="${s.id}"][data-st="${b.dataset.st}"]`)?.focus();
-    announce(`${s.title} : ${s.status ? STATUS_TEXT[s.status] : 'non vérifié'}`);
+    announce(`${s.title} : ${stText(s.status)}`);
   });
 }
 
 /* ---------- Bande de la semaine ---------- */
 function weekStripHTML(date) {
   const monday = addDays(date, -((parseYmd(date).getDay() + 6) % 7));
-  return `<nav class="week" aria-label="Jours de la semaine">` + [0, 1, 2, 3, 4, 5, 6].map((i) => {
+  return `<nav class="week" aria-label="${t('week.label')}">` + [0, 1, 2, 3, 4, 5, 6].map((i) => {
     const dd = addDays(monday, i); const p = parseYmd(dd);
-    const short = p.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
+    const short = dayShort(p.getDay());
     const sc = S.days[dd] && dd <= today() ? scoreOf(S.days[dd].slots) : null;
     const show = sc && sc.total - sc.unset > 0;
     return `<a href="#jour?d=${dd}" class="wd${dd === today() ? ' is-today' : ''}" ${dd === date ? 'aria-current="page"' : ''}
-      aria-label="${longDate(dd)}${dd === today() ? ', aujourd’hui' : ''}${show ? `, ${sc.pct} % réalisé` : ''}">
-      <span class="wd-name">${short}</span><span class="wd-num">${p.getDate()}</span><span class="wd-score">${show ? pct(sc.pct) : '&nbsp;'}</span></a>`;
+      aria-label="${longDate(dd)}${dd === today() ? t('week.today') : ''}${show ? t('week.done', { p: pct(sc.pct) }) : ''}">
+      <span class="wd-name">${short}</span><span class="wd-num">${fmtDate(p, { day: 'numeric' })}</span><span class="wd-score">${show ? pct(sc.pct) : '&nbsp;'}</span></a>`;
   }).join('') + '</nav>';
 }
 
@@ -385,10 +370,10 @@ function timelineHTML(date, day) {
   const blocks = day.slots.map((s) => {
     const a = toMin(s.start), b = toMin(s.end), h = Math.max(y(b) - y(a) - 2, 22);
     const now = isToday && a <= nm && nm < b;
-    const st = s.status ? `<span class="tl-st">${icon(STATUS.find((x) => x[0] === s.status)[1])}<span class="sr-only">${STATUS_TEXT[s.status]}</span></span>` : '';
+    const st = s.status ? `<span class="tl-st">${icon(STATUS.find((x) => x[0] === s.status)[1])}<span class="sr-only">${stText(s.status)}</span></span>` : '';
     return `<button type="button" class="tl-block${h < 44 ? ' is-short' : ''}${now ? ' is-now' : ''}${s.status ? ' is-' + s.status : ''}" data-open="${s.id}"
-      style="top:${y(a) + 1}px;height:${h}px" aria-label="${esc(s.title || 'Sans titre')}, ${s.start} à ${s.end}${s.status ? ', ' + STATUS_TEXT[s.status] : ''}. Modifier">
-      ${st}<span class="tl-title">${esc(s.title) || 'Sans titre'}</span><span class="tl-time">${s.start} – ${s.end}</span></button>`;
+      style="top:${y(a) + 1}px;height:${h}px" aria-label="${esc(t('tl.aria', { title: s.title || t('untitled'), start: s.start, end: s.end, status: s.status ? ', ' + stText(s.status) : '' }))}">
+      ${st}<span class="tl-title">${esc(s.title) || t('untitled')}</span><span class="tl-time" dir="ltr">${s.start} – ${s.end}</span></button>`;
   }).join('');
   const nowLine = isToday && nm >= from && nm <= to
     ? `<div class="tl-now" style="top:${y(nm)}px" aria-hidden="true"><span>${fromMin(nm)}</span></div>` : '';
@@ -403,24 +388,24 @@ function openSlotSheet(date, id, after, opener) {
   const dlg = $('#sheet');
   const opts = S.categories.map((c) => `<option value="${c.id}" ${c.id === s.category ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
   dlg.innerHTML = `<form method="dialog" class="sheet-body">
-    <div class="sheet-head"><h2 id="sheet-t">Modifier l’activité</h2>
-      <button type="button" class="btn-icon" data-close aria-label="Fermer">${icon('cross')}</button></div>
-    <p class="hint">${longDate(date)} · ce changement ne touche que ce jour.</p>
-    <label class="field"><span>Catégorie</span><select name="category">${opts}</select></label>
+    <div class="sheet-head"><h2 id="sheet-t">${t('sheet.title')}</h2>
+      <button type="button" class="btn-icon" data-close aria-label="${t('close')}">${icon('cross')}</button></div>
+    <p class="hint">${t('sheet.hint', { date: longDate(date) })}</p>
+    <label class="field"><span>${t('ed.category')}</span><select name="category">${opts}</select></label>
     <div class="ed-times">
-      <label class="field"><span>Début</span><input class="hm" name="start" inputmode="numeric" maxlength="5" value="${s.start}"></label>
-      <label class="field"><span>Fin</span><input class="hm" name="end" inputmode="numeric" maxlength="5" value="${s.end}"></label>
-      <label class="field grow"><span>Activité</span><input name="title" value="${esc(s.title)}" required></label>
+      <label class="field"><span>${t('ed.start')}</span><input class="hm" dir="ltr" name="start" inputmode="numeric" maxlength="5" value="${s.start}"></label>
+      <label class="field"><span>${t('ed.end')}</span><input class="hm" dir="ltr" name="end" inputmode="numeric" maxlength="5" value="${s.end}"></label>
+      <label class="field grow"><span>${t('ed.activity')}</span><input name="title" value="${esc(s.title)}" required></label>
     </div>
-    <fieldset class="sheet-status"><legend>As-tu fait cette activité&#8239;?</legend>
-      ${STATUS.map(([v, ic, label]) => `<button type="button" class="btn st-choice st-${v}" data-v="${v}" aria-pressed="${status === v}">${icon(ic)}${label}</button>`).join('')}
+    <fieldset class="sheet-status"><legend>${t('sheet.ask')}</legend>
+      ${STATUS.map(([v, ic]) => `<button type="button" class="btn st-choice st-${v}" data-v="${v}" aria-pressed="${status === v}">${icon(ic)}${stLabel(v)}</button>`).join('')}
     </fieldset>
-    <label class="field"><span>Note sur cette activité</span>
-      <textarea name="note" rows="3" placeholder="Ex. sourate révisée, page du cours, ce qui a bloqué…">${esc(s.note || '')}</textarea></label>
+    <label class="field"><span>${t('sheet.note')}</span>
+      <textarea name="note" rows="3" placeholder="${esc(t('sheet.notePh'))}">${esc(s.note || '')}</textarea></label>
     <p class="field-error" id="sheet-err" hidden></p>
     <div class="actions sheet-actions">
-      <button type="submit" class="btn btn-primary" value="save">Enregistrer</button>
-      <button type="button" class="btn btn-quiet btn-del" data-del>${icon('trash')}Supprimer de ce jour</button>
+      <button type="submit" class="btn btn-primary" value="save">${t('sheet.save')}</button>
+      <button type="button" class="btn btn-quiet btn-del" data-del>${icon('trash')}${t('sheet.delete')}</button>
     </div>
   </form>`;
   const f = $('form', dlg);
@@ -433,21 +418,21 @@ function openSlotSheet(date, id, after, opener) {
   dlg.querySelector('[data-del]').onclick = () => {
     const d = materialize(date); const i = d.slots.findIndex((x) => x.id === id);
     const [removed] = d.slots.splice(i, 1); touch(date); dlg.close(); after();
-    toast(`« ${removed.title || 'Créneau'} » retiré de ce jour.`, { label: 'Annuler', run: () => { d.slots.splice(i, 0, removed); touch(date); after(); } });
+    toast(t('sheet.removed', { name: q(removed.title || t('slot')) }), { label: t('cancel'), run: () => { d.slots.splice(i, 0, removed); touch(date); after(); } });
   };
   f.onsubmit = (e) => {
     e.preventDefault();
     const start = normHM(f.start.value), end = normHM(f.end.value);
     const err = $('#sheet-err', dlg);
     const fail = (m, el) => { err.textContent = m; err.hidden = false; el.focus(); };
-    if (!f.title.value.trim()) return fail('Donne un nom à l’activité.', f.title);
-    if (!start) return fail('Heure de début non reconnue. Exemple : 5h30.', f.start);
-    if (!end) return fail('Heure de fin non reconnue. Exemple : 6h20.', f.end);
-    if (toMin(end) <= toMin(start)) return fail('L’heure de fin doit venir après le début.', f.end);
-    const d = materialize(date); const t = d.slots.find((x) => x.id === id);
-    Object.assign(t, { title: f.title.value.trim(), start, end, category: f.category.value, status, note: f.note.value.trim() });
+    if (!f.title.value.trim()) return fail(t('sheet.errName'), f.title);
+    if (!start) return fail(t('sheet.errStart'), f.start);
+    if (!end) return fail(t('sheet.errEnd'), f.end);
+    if (toMin(end) <= toMin(start)) return fail(t('err.endBeforeStart'), f.end);
+    const d = materialize(date); const slot = d.slots.find((x) => x.id === id);
+    Object.assign(slot, { title: f.title.value.trim(), start, end, category: f.category.value, status, note: f.note.value.trim() });
     sortSlots(d.slots); touch(date); dlg.close(); after();
-    toast('Activité modifiée pour ce jour.');
+    toast(t('sheet.saved'));
   };
   dlg.showModal();
   f.title.focus(); f.title.select();
@@ -461,14 +446,14 @@ function announce(msg) { const a = $('#announce'); a.textContent = ''; setTimeou
 function onboardingHTML() {
   if (localStorage.getItem('planning.onboarded')) return '';
   return `<section class="onboarding" aria-labelledby="ob-t">
-    <h2 id="ob-t">Pour bien commencer</h2>
+    <h2 id="ob-t">${t('ob.title')}</h2>
     <ol>
-      <li><a href="#modeles">Vérifie tes horaires</a> : tes deux feuilles sont déjà recopiées, corrige ce qui ne va pas.</li>
-      <li><a href="#reglages">Active les rappels</a> pour recevoir la notification de ${S.settings.eveningTime} et celles de chaque créneau.</li>
-      <li>Si tu utilises aussi un PC, <a href="#reglages">relie-le avec ton code</a>.</li>
+      <li>${t('ob.s1')}</li>
+      <li>${t('ob.s2', { time: S.settings.eveningTime })}</li>
+      <li>${t('ob.s3')}</li>
     </ol>
-    <p class="hint">Perdu&#8239;? Tout est expliqué dans <a href="#aide">Plus › Aide</a>.</p>
-    <button type="button" class="btn btn-quiet" id="obDone">Compris, masquer</button>
+    <p class="hint">${t('ob.lost')}</p>
+    <button type="button" class="btn btn-quiet" id="obDone">${t('ob.hide')}</button>
   </section>`;
 }
 
@@ -476,7 +461,7 @@ function viewJour(params) {
   const date = params.get('d') || today();
   const day = dayOf(date);
   const tomorrow = addDays(today(), 1);
-  const rel = date === today() ? 'Aujourd’hui' : date === tomorrow ? 'Demain' : date === addDays(today(), -1) ? 'Hier' : '';
+  const rel = date === today() ? t('today') : date === tomorrow ? t('tomorrow') : date === addDays(today(), -1) ? t('yesterday') : '';
   const lateHint = date === today() && nowMin() >= toMin(S.settings.eveningTime) - 60 && !S.days[tomorrow]?.planned;
   const tplName = day.fromTemplate || templateFor(S, parseYmd(date).getDay()).name;
   const mode = localStorage.getItem('planning.mode') || 'list';
@@ -488,32 +473,32 @@ function viewJour(params) {
         <h1 tabindex="-1">${longDate(date)}</h1>
         ${rel ? `<p class="sub">${rel}</p>` : ''}
       </div>
-      <nav class="daynav" aria-label="Changer de semaine">
-        ${date !== today() ? `<a class="btn btn-quiet" href="#jour">Aujourd’hui</a>` : ''}
-        <a class="btn-icon" href="#jour?d=${addDays(date, -7)}" aria-label="Semaine précédente">${icon('left')}</a>
-        <a class="btn-icon" href="#jour?d=${addDays(date, 7)}" aria-label="Semaine suivante">${icon('right')}</a>
+      <nav class="daynav" aria-label="${t('jour.weekNav')}">
+        ${date !== today() ? `<a class="btn btn-quiet" href="#jour">${t('today')}</a>` : ''}
+        <a class="btn-icon" href="#jour?d=${addDays(date, -7)}" aria-label="${t('jour.prevWeek')}">${icon('left', 'i-flip')}</a>
+        <a class="btn-icon" href="#jour?d=${addDays(date, 7)}" aria-label="${t('jour.nextWeek')}">${icon('right', 'i-flip')}</a>
       </nav>
     </div>
     ${weekStripHTML(date)}
     <div id="score">${scoreHTML(day)}</div>
-    ${lateHint ? `<p class="notice">Il est l’heure du bilan. <a href="#soir">Fais le point et prépare demain</a>.</p>` : ''}
-    ${!day.planned && day.slots.length ? `<p class="hint">Journée reprise du modèle « ${esc(tplName)} ».</p>` : ''}
+    ${lateHint ? `<p class="notice">${t('jour.late')}</p>` : ''}
+    ${!day.planned && day.slots.length ? `<p class="hint">${esc(t('jour.fromTpl', { name: q(tplName) }))}</p>` : ''}
     ${date === today() ? onboardingHTML() : ''}
     <div class="viewbar">
-      <div class="seg" role="group" aria-label="Affichage">
-        <button type="button" data-mode="list" aria-pressed="${mode === 'list'}">Liste</button>
-        <button type="button" data-mode="timeline" aria-pressed="${mode === 'timeline'}">Chronologie</button>
+      <div class="seg" role="group" aria-label="${t('jour.display')}">
+        <button type="button" data-mode="list" aria-pressed="${mode === 'list'}">${t('jour.list')}</button>
+        <button type="button" data-mode="timeline" aria-pressed="${mode === 'timeline'}">${t('jour.timeline')}</button>
       </div>
       <span class="viewbar-links">
-        <button type="button" class="btn btn-quiet" id="toNote">${icon('note')}Note du jour</button>
-        <a class="btn btn-quiet" href="#plan?d=${date}">${icon('edit')}Modifier</a>
+        <button type="button" class="btn btn-quiet" id="toNote">${icon('note')}${t('jour.noteBtn')}</button>
+        <a class="btn btn-quiet" href="#plan?d=${date}">${icon('edit')}${t('jour.edit')}</a>
       </span>
     </div>
     <div id="slots">${draw(day)}</div>
     <section class="block">
-      <label class="field"><span class="h2">Note du jour</span>
-        <span class="hint">Pour une note sur une seule activité, touche son nom dans la liste.</span>
-        <textarea id="note" placeholder="Ce qui a aidé, ce qui a bloqué, ce que tu veux retenir…">${esc(day.note)}</textarea></label>
+      <label class="field"><span class="h2">${t('jour.noteTitle')}</span>
+        <span class="hint">${t('jour.noteHint')}</span>
+        <textarea id="note" placeholder="${esc(t('jour.notePh'))}">${esc(day.note)}</textarea></label>
     </section>`;
   const refresh = () => { const d = dayOf(date); $('#slots').innerHTML = draw(d); $('#score').innerHTML = scoreHTML(d); };
   bindStatus($('#slots'), date, refresh);
@@ -531,32 +516,32 @@ const drafts = {};
 
 function mountPlanner(box, date, onSaved) {
   if (!drafts[date]) drafts[date] = clone(dayOf(date).slots);
-  const tplOpts = S.templates.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
+  const tplOpts = S.templates.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
   box.innerHTML = `
     <div class="tools">
-      <label class="field"><span>Partir d’un modèle</span>
-        <select id="tplPick"><option value="">Choisir…</option>${tplOpts}</select></label>
-      <button type="button" class="btn btn-quiet" id="copyPrev">${icon('copy')}Reprendre la veille</button>
+      <label class="field"><span>${t('plan.fromTpl')}</span>
+        <select id="tplPick"><option value="">${t('plan.choose')}</option>${tplOpts}</select></label>
+      <button type="button" class="btn btn-quiet" id="copyPrev">${icon('copy')}${t('plan.copyPrev')}</button>
     </div>
     <div id="editor"></div>
     <div class="commit">
-      <button type="button" class="btn btn-primary" id="validate">Valider le planning du ${longDate(date)}</button>
-      <label class="check"><input type="checkbox" id="saveTpl"> Utiliser aussi ce planning pour tous les ${weekdayName(date)}s</label>
+      <button type="button" class="btn btn-primary" id="validate">${t('plan.validate', { date: longDate(date) })}</button>
+      <label class="check"><input type="checkbox" id="saveTpl"> ${t('plan.saveTpl', { day: weekdayName(date) })}</label>
     </div>`;
   const ed = $('#editor', box);
   const draw = () => mountEditor(ed, drafts[date], () => {});
   draw();
   $('#tplPick', box).onchange = (e) => {
-    const t = S.templates.find((x) => x.id === e.target.value); if (!t) return;
+    const tp = S.templates.find((x) => x.id === e.target.value); if (!tp) return;
     const prev = drafts[date];
-    drafts[date] = t.slots.map((s) => ({ ...s, id: uid(), status: null })); draw();
+    drafts[date] = tp.slots.map((s) => ({ ...s, id: uid(), status: null })); draw();
     e.target.value = '';
-    toast(`Modèle « ${t.name} » chargé.`, { label: 'Annuler', run: () => { drafts[date] = prev; draw(); } });
+    toast(t('plan.tplLoaded', { name: q(tp.name) }), { label: t('cancel'), run: () => { drafts[date] = prev; draw(); } });
   };
   $('#copyPrev', box).onclick = () => {
     const prev = drafts[date];
     drafts[date] = dayOf(addDays(date, -1)).slots.map((s) => ({ ...s, id: uid(), status: null })); draw();
-    toast('Planning de la veille repris.', { label: 'Annuler', run: () => { drafts[date] = prev; draw(); } });
+    toast(t('plan.prevCopied'), { label: t('cancel'), run: () => { drafts[date] = prev; draw(); } });
   };
   $('#validate', box).onclick = () => {
     const slots = sortSlots(drafts[date]);
@@ -564,19 +549,19 @@ function mountPlanner(box, date, onSaved) {
     if (Object.keys(bad).length) {
       draw();
       $('.ed.bad input', ed)?.focus();
-      toast('Corrige les horaires signalés en rouge avant de valider.');
+      toast(t('plan.fixFirst'));
       return;
     }
     const prev = S.days[date] || {};
     S.days[date] = { date, planned: true, note: prev.note || '', slots: clone(slots), updatedAt: Date.now() };
     if ($('#saveTpl', box).checked) {
-      const t = templateFor(S, parseYmd(date).getDay());
-      t.slots = slots.map((s) => ({ id: uid(), start: s.start, end: s.end, title: s.title, category: s.category }));
+      const tp = templateFor(S, parseYmd(date).getDay());
+      tp.slots = slots.map((s) => ({ id: uid(), start: s.start, end: s.end, title: s.title, category: s.category }));
       touch('templates');
     }
     delete drafts[date];
     touch(date);
-    toast(`Planning du ${longDate(date)} validé.`);
+    toast(t('plan.validated', { date: longDate(date) }));
     onSaved();
   };
 }
@@ -585,12 +570,12 @@ function viewPlan(params) {
   const date = params.get('d') || addDays(today(), 1);
   $('#view').innerHTML = `
     <div class="pagehead">
-      <div><h1 tabindex="-1">Planifier le ${longDate(date)}</h1></div>
-      <label class="field"><span>Autre date</span><input type="date" id="pickDate" value="${date}"></label>
+      <div><h1 tabindex="-1">${t('plan.title', { date: longDate(date) })}</h1></div>
+      <label class="field"><span>${t('plan.otherDate')}</span><input type="date" id="pickDate" value="${date}"></label>
     </div>
-    ${S.days[date]?.planned ? '<p class="hint">Cette journée est déjà validée. Tes changements la remplaceront.</p>' : ''}
+    ${S.days[date]?.planned ? `<p class="hint">${t('plan.already')}</p>` : ''}
     <div id="planner"></div>
-    <div class="actions"><a class="btn btn-quiet" href="#jour?d=${date}">${icon('left')}Retour sans enregistrer</a></div>`;
+    <div class="actions"><a class="btn btn-quiet" href="#jour?d=${date}">${icon('left', 'i-flip')}${t('plan.back')}</a></div>`;
   $('#pickDate').onchange = (e) => { if (e.target.value) location.hash = `#plan?d=${e.target.value}`; };
   mountPlanner($('#planner'), date, () => { location.hash = `#jour?d=${date}`; });
 }
@@ -602,22 +587,22 @@ function viewSoir() {
   const date = today(); const tomorrow = addDays(date, 1);
   const day = dayOf(date);
   $('#view').innerHTML = `
-    <div class="pagehead"><div><h1 tabindex="-1">Bilan et demain</h1></div></div>
+    <div class="pagehead"><div><h1 tabindex="-1">${t('soir.title')}</h1></div></div>
     <section class="block" aria-labelledby="b1">
-      <h2 id="b1"><span class="step">1</span>As-tu fait ce que tu avais prévu&#8239;?</h2>
-      <p class="hint">${longDate(date)}</p>
+      <h2 id="b1"><span class="step">1</span>${t('soir.q1')}</h2>
+      <p class="hint">${t('soir.q1hint', { date: longDate(date) })}</p>
       <div id="score">${scoreHTML(day)}</div>
       <div id="slots">${timetableHTML(date, day)}</div>
       <div class="actions">
-        <button type="button" class="btn btn-quiet" id="allDone">Tout marquer « terminé »</button>
-        <button type="button" class="btn btn-quiet" id="restMissed">Le reste : « pas fait »</button>
+        <button type="button" class="btn btn-quiet" id="allDone">${t('soir.allDone')}</button>
+        <button type="button" class="btn btn-quiet" id="restMissed">${t('soir.restMissed')}</button>
       </div>
-      <label class="field"><span>Note : qu’est-ce qui a aidé ou bloqué&#8239;?</span>
+      <label class="field"><span>${t('soir.note')}</span>
         <textarea id="note">${esc(day.note)}</textarea></label>
     </section>
     <section class="block" aria-labelledby="b2">
-      <h2 id="b2"><span class="step">2</span>Demain, ${longDate(tomorrow)}</h2>
-      ${S.days[tomorrow]?.planned ? '<p class="hint">Déjà validé. Tu peux encore le modifier.</p>' : '<p class="hint">Pré-rempli avec ton modèle habituel. Change ce qui doit l’être.</p>'}
+      <h2 id="b2"><span class="step">2</span>${t('soir.q2')}</h2>
+      <p class="hint">${t('soir.q2hint', { date: longDate(tomorrow) })} · ${S.days[tomorrow]?.planned ? t('soir.already') : t('soir.prefilled')}</p>
       <div id="planner"></div>
     </section>`;
   const refresh = () => { const d = dayOf(date); $('#slots').innerHTML = timetableHTML(date, d); $('#score').innerHTML = scoreHTML(d); };
@@ -625,10 +610,10 @@ function viewSoir() {
   const bulk = (fn, msg) => {
     const d = materialize(date); const before = clone(d.slots);
     d.slots.forEach(fn); touch(date); refresh();
-    toast(msg, { label: 'Annuler', run: () => { d.slots = before; touch(date); refresh(); } });
+    toast(msg, { label: t('cancel'), run: () => { d.slots = before; touch(date); refresh(); } });
   };
-  $('#allDone').onclick = () => bulk((s) => { s.status = 'done'; }, 'Tout est marqué « terminé ».');
-  $('#restMissed').onclick = () => bulk((s) => { if (!s.status) s.status = 'missed'; }, 'Le reste est marqué « pas fait ».');
+  $('#allDone').onclick = () => bulk((s) => { s.status = 'done'; }, t('soir.allDoneMsg'));
+  $('#restMissed').onclick = () => bulk((s) => { if (!s.status) s.status = 'missed'; }, t('soir.restMsg'));
   $('#note').oninput = (e) => { materialize(date).note = e.target.value; touch(date); };
   mountPlanner($('#planner'), tomorrow, () => { location.hash = `#jour?d=${tomorrow}`; });
 }
@@ -658,14 +643,14 @@ function viewStats(params) {
 
   const last = dates.slice(-14);
   const chart = `<figure class="chart">
-    <figcaption>Réalisation jour par jour (la ligne marque ton objectif de ${pct(goal)})</figcaption>
+    <figcaption>${t('stats.caption', { p: pct(goal) })}</figcaption>
     <div class="cols" style="--goal:${goal}%">
       ${last.map((dd) => {
         const has = S.days[dd] || dd === end; const sc = scoreOf(dayOf(dd).slots);
-        const label = `${longDate(dd)} : ${has ? pct(sc.pct) + (goalReached(sc) ? ', objectif atteint' : '') : 'non suivi'}`;
+        const label = `${longDate(dd)} : ${has ? pct(sc.pct) + (goalReached(sc) ? t('stats.goalOk') : '') : t('stats.notTracked')}`;
         return `<a class="col${has ? '' : ' is-empty'}${has && goalReached(sc) ? ' is-ok' : ''}" href="#jour?d=${dd}" aria-label="${label}" title="${label}">
           <span class="bar" style="height:${has ? Math.max(sc.pct, 2) : 0}%"></span>
-          <span class="lbl">${parseYmd(dd).getDate()}</span></a>`;
+          <span class="lbl">${fmtDate(parseYmd(dd), { day: 'numeric' })}</span></a>`;
       }).join('')}
     </div></figure>`;
   const rows = Object.entries(perCat).sort((a, b) => b[1].total - a[1].total).map(([id, v]) => {
@@ -675,16 +660,16 @@ function viewStats(params) {
   const seg = (k, l) => `<a href="#stats?n=${k}" ${n === k ? 'aria-current="page"' : ''}>${l}</a>`;
 
   $('#view').innerHTML = `
-    <div class="pagehead"><div><h1 tabindex="-1">Est-ce que je tiens mon planning&#8239;?</h1></div></div>
-    <nav class="seg" aria-label="Période">${seg(7, '7 jours')}${seg(30, '30 jours')}${seg(90, '90 jours')}</nav>
+    <div class="pagehead"><div><h1 tabindex="-1">${t('stats.title')}</h1></div></div>
+    <nav class="seg" aria-label="${t('stats.period')}">${[7, 30, 90].map((k) => seg(k, t('stats.days', { n: k }))).join('')}</nav>
     ${tracked.length && tracked.some((dd) => scoreOf(dayOf(dd).slots).total - scoreOf(dayOf(dd).slots).unset > 0) ? `
-    <p class="lead"><span class="big">${pct(avg)}</span> de ce que tu avais prévu a été terminé sur les ${n} derniers jours.</p>
-    <p>Objectif atteint <strong>${met} jour${met > 1 ? 's' : ''} sur ${tracked.length}</strong> suivis.
-      ${streak ? `Tu enchaînes <strong>${streak} jour${streak > 1 ? 's' : ''}</strong> réussis d’affilée.` : 'Pas de série en cours : la prochaine journée réussie en lance une.'}</p>
+    <p class="lead"><span class="big">${pct(avg)}</span> ${t('stats.lead', { n })}</p>
+    <p>${t('stats.met', { n: tracked.length, m: met })}
+      ${streak ? t('stats.streak', { n: streak }) : t('stats.noStreak')}</p>
     ${chart}
-    <h2>Par activité</h2>
+    <h2>${t('stats.byCat')}</h2>
     <table class="bytype"><tbody>${rows}</tbody></table>`
-    : `<p class="empty">Pas encore de bilan à afficher. Coche tes activités sur l’écran <a href="#jour">Jour</a> : les résultats apparaîtront ici dès le premier soir.</p>`}`;
+    : `<p class="empty">${t('stats.empty')}</p>`}`;
 }
 
 /* ------------------------------------------------------------------ *
@@ -693,58 +678,58 @@ function viewStats(params) {
 function viewModeles() {
   const v = $('#view');
   v.innerHTML = `
-    <div class="pagehead"><div><h1 tabindex="-1">Mes semaines types</h1></div></div>
-    <p class="hint">Chaque jour part de son modèle. Ce que tu changes ici vaut pour les prochains jours non validés.</p>
-    ${S.templates.map((t, ti) => `
-      <section class="block tpl" data-t="${ti}" aria-label="Modèle ${esc(t.name)}">
+    <div class="pagehead"><div><h1 tabindex="-1">${t('mod.title')}</h1></div></div>
+    <p class="hint">${t('mod.hint')}</p>
+    ${S.templates.map((tp, ti) => `
+      <section class="block tpl" data-t="${ti}" aria-label="${esc(t('mod.aria', { name: tp.name }))}">
         <div class="tpl-head">
-          <label class="field grow"><span>Nom du modèle</span><input class="tname h2-input" value="${esc(t.name)}"></label>
-          <button type="button" class="btn-icon tdup" aria-label="Dupliquer « ${esc(t.name)} »" title="Dupliquer">${icon('copy')}</button>
-          <button type="button" class="btn-icon tdel" aria-label="Supprimer « ${esc(t.name)} »" title="Supprimer">${icon('trash')}</button>
+          <label class="field grow"><span>${t('mod.name')}</span><input class="tname h2-input" value="${esc(tp.name)}"></label>
+          <button type="button" class="btn-icon tdup" aria-label="${esc(t('mod.dupAria', { name: q(tp.name) }))}" title="${t('mod.dup')}">${icon('copy')}</button>
+          <button type="button" class="btn-icon tdel" aria-label="${esc(t('mod.delAria', { name: q(tp.name) }))}" title="${t('mod.del')}">${icon('trash')}</button>
         </div>
-        <fieldset class="days"><legend>Jours concernés</legend>
-          ${DAY_LABELS.map(([d, l]) => `<label class="day"><input type="checkbox" class="tday" value="${d}" ${t.days.includes(d) ? 'checked' : ''}><span>${l}</span></label>`).join('')}
+        <fieldset class="days"><legend>${t('mod.days')}</legend>
+          ${DAY_ORDER.map((d) => `<label class="day"><input type="checkbox" class="tday" value="${d}" ${tp.days.includes(d) ? 'checked' : ''}><span>${dayShort(d)}</span></label>`).join('')}
         </fieldset>
         <div class="teditor"></div>
       </section>`).join('')}
-    <div class="actions"><button type="button" class="btn" id="addTpl">${icon('plus')}Nouveau modèle</button></div>
+    <div class="actions"><button type="button" class="btn" id="addTpl">${icon('plus')}${t('mod.new')}</button></div>
     <section class="block" aria-labelledby="cat-t">
-      <h2 id="cat-t">Catégories</h2>
-      <p class="hint">Elles servent à regrouper les activités dans le bilan.</p>
+      <h2 id="cat-t">${t('mod.cats')}</h2>
+      <p class="hint">${t('mod.catsHint')}</p>
       <ul id="cats" class="catlist"></ul>
-      <div class="actions"><button type="button" class="btn" id="addCat">${icon('plus')}Ajouter une catégorie</button></div>
+      <div class="actions"><button type="button" class="btn" id="addCat">${icon('plus')}${t('mod.addCat')}</button></div>
     </section>`;
 
-  S.templates.forEach((t, ti) => {
+  S.templates.forEach((tp, ti) => {
     const card = v.querySelector(`[data-t="${ti}"]`);
-    mountEditor($('.teditor', card), t.slots, () => touch('templates'));
-    $('.tname', card).oninput = (e) => { t.name = e.target.value; touch('templates'); };
+    mountEditor($('.teditor', card), tp.slots, () => touch('templates'));
+    $('.tname', card).oninput = (e) => { tp.name = e.target.value; touch('templates'); };
     card.querySelectorAll('.tday').forEach((cb) => cb.onchange = () => {
       const d = +cb.value;
       if (cb.checked) {
-        const other = S.templates.find((o) => o !== t && o.days.includes(d));
+        const other = S.templates.find((o) => o !== tp && o.days.includes(d));
         S.templates.forEach((o) => { o.days = o.days.filter((x) => x !== d); });
-        t.days.push(d);
-        if (other) toast(`Ce jour quitte « ${other.name} » pour « ${t.name} ».`);
-      } else t.days = t.days.filter((x) => x !== d);
+        tp.days.push(d);
+        if (other) toast(t('mod.moved', { a: q(other.name), b: q(tp.name) }));
+      } else tp.days = tp.days.filter((x) => x !== d);
       touch('templates'); viewModeles();
     });
     $('.tdup', card).onclick = () => {
-      S.templates.push({ ...clone(t), id: uid(), name: t.name + ' (copie)', days: [] });
+      S.templates.push({ ...clone(tp), id: uid(), name: tp.name + t('mod.copySuffix'), days: [] });
       touch('templates'); viewModeles();
     };
     $('.tdel', card).onclick = () => {
-      if (S.templates.length < 2) return toast('Garde au moins un modèle : chaque jour en a besoin.');
+      if (S.templates.length < 2) return toast(t('mod.keepOne'));
       const [removed] = S.templates.splice(ti, 1); touch('templates'); viewModeles();
-      toast(`Modèle « ${removed.name} » supprimé.`, { label: 'Annuler', run: () => { S.templates.splice(ti, 0, removed); touch('templates'); viewModeles(); } });
+      toast(t('mod.deleted', { name: q(removed.name) }), { label: t('cancel'), run: () => { S.templates.splice(ti, 0, removed); touch('templates'); viewModeles(); } });
     };
   });
-  $('#addTpl').onclick = () => { S.templates.push({ id: uid(), name: 'Nouveau modèle', days: [], slots: [] }); touch('templates'); viewModeles(); };
+  $('#addTpl').onclick = () => { S.templates.push({ id: uid(), name: t('mod.new'), days: [], slots: [] }); touch('templates'); viewModeles(); };
 
   const drawCats = () => {
     $('#cats').innerHTML = S.categories.map((c, i) => `
-      <li data-c="${i}"><label class="field grow"><span class="sr-only">Nom de la catégorie</span><input class="cname" value="${esc(c.name)}"></label>
-        <button type="button" class="btn-icon cdel" aria-label="Supprimer la catégorie « ${esc(c.name)} »">${icon('trash')}</button></li>`).join('');
+      <li data-c="${i}"><label class="field grow"><span class="sr-only">${t('mod.catName')}</span><input class="cname" value="${esc(c.name)}"></label>
+        <button type="button" class="btn-icon cdel" aria-label="${esc(t('mod.catDel', { name: q(c.name) }))}">${icon('trash')}</button></li>`).join('');
   };
   drawCats();
   $('#cats').oninput = (e) => {
@@ -755,7 +740,7 @@ function viewModeles() {
     const b = e.target.closest('.cdel'); if (!b) return;
     const i = +b.closest('[data-c]').dataset.c;
     const [removed] = S.categories.splice(i, 1); touch('categories'); drawCats();
-    toast(`Catégorie « ${removed.name} » supprimée.`, { label: 'Annuler', run: () => { S.categories.splice(i, 0, removed); touch('categories'); drawCats(); } });
+    toast(t('mod.catDeleted', { name: q(removed.name) }), { label: t('cancel'), run: () => { S.categories.splice(i, 0, removed); touch('categories'); drawCats(); } });
   };
   $('#addCat').onclick = () => {
     S.categories.push({ id: uid(), name: '' }); touch('categories'); drawCats();
@@ -769,11 +754,11 @@ function viewModeles() {
 const pushOn = () => localStorage.getItem('planning.push') === syncId;
 
 function notifState() {
-  if (!('Notification' in window)) return 'Ce navigateur ne gère pas les notifications.';
-  if (pushOn()) return 'Rappels actifs sur cet appareil, même quand l’app est fermée.';
-  if (Notification.permission === 'denied') return 'Notifications bloquées. Autorise-les dans les réglages du navigateur pour ce site, puis réessaie.';
-  if (Notification.permission === 'granted') return 'Rappels actifs seulement quand l’app est ouverte.';
-  return 'Rappels pas encore activés sur cet appareil.';
+  if (!('Notification' in window)) return t('notif.unsupported');
+  if (pushOn()) return t('notif.push');
+  if (Notification.permission === 'denied') return t('notif.denied');
+  if (Notification.permission === 'granted') return t('notif.granted');
+  return t('notif.off');
 }
 
 function viewReglages() {
@@ -781,61 +766,61 @@ function viewReglages() {
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   $('#view').innerHTML = `
-    <p class="crumb"><a href="#plus">${icon('left')}Plus</a></p>
-    <div class="pagehead"><div><h1 tabindex="-1">Réglages</h1><p class="sub">Rappels, objectif, téléphone et PC, sauvegarde</p></div></div>
+    ${crumb()}
+    <div class="pagehead"><div><h1 tabindex="-1">${t('title.reglages')}</h1><p class="sub">${t('set.sub')}</p></div></div>
 
     <section class="block" aria-labelledby="r1">
-      <h2 id="r1">Rappels</h2>
+      <h2 id="r1">${t('set.reminders')}</h2>
       <p>${notifState()}</p>
-      ${server.checked && !server.push ? '<p class="hint">Le serveur de rappels n’est pas configuré : les notifications ne partiront que si l’app est ouverte.</p>' : ''}
-      ${isIOS && !standalone ? '<p class="notice">Sur iPhone : touche Partager puis « Sur l’écran d’accueil », et ouvre l’app depuis cette icône. Sinon iOS n’envoie pas de rappels.</p>' : ''}
+      ${server.checked && !server.push ? `<p class="hint">${t('set.noPushServer')}</p>` : ''}
+      ${isIOS && !standalone ? `<p class="notice">${t('set.ios')}</p>` : ''}
       <div class="actions">
-        ${pushOn() ? '' : '<button type="button" class="btn btn-primary" id="enable">Recevoir les rappels sur cet appareil</button>'}
-        <button type="button" class="btn btn-quiet" id="test">Envoyer un rappel d’essai</button>
+        ${pushOn() ? '' : `<button type="button" class="btn btn-primary" id="enable">${t('set.enable')}</button>`}
+        <button type="button" class="btn btn-quiet" id="test">${t('set.test')}</button>
       </div>
       <div class="form">
-        <label class="check"><input type="checkbox" id="eveningOn" ${st.eveningOn !== false ? 'checked' : ''}> Rappel du soir pour faire le bilan et préparer demain</label>
-        <label class="field inline"><span>Heure du rappel du soir</span>
-          <input class="hm" inputmode="numeric" maxlength="5" id="eveningTime" value="${st.eveningTime}"></label>
-        <label class="check"><input type="checkbox" id="slotReminders" ${st.slotReminders !== false ? 'checked' : ''}> Rappel au début de chaque activité</label>
-        <label class="field inline"><span>Moment du rappel</span>
-          <select id="reminderLead">${[0, 5, 10, 15].map((m) => `<option value="${m}" ${+st.reminderLead === m ? 'selected' : ''}>${m ? m + ' min avant' : 'à l’heure pile'}</option>`).join('')}</select></label>
+        <label class="check"><input type="checkbox" id="eveningOn" ${st.eveningOn !== false ? 'checked' : ''}> ${t('set.eveningOn')}</label>
+        <label class="field inline"><span>${t('set.eveningTime')}</span>
+          <input class="hm" dir="ltr" inputmode="numeric" maxlength="5" id="eveningTime" value="${st.eveningTime}"></label>
+        <label class="check"><input type="checkbox" id="slotReminders" ${st.slotReminders !== false ? 'checked' : ''}> ${t('set.slotReminders')}</label>
+        <label class="field inline"><span>${t('set.lead')}</span>
+          <select id="reminderLead">${[0, 5, 10, 15].map((m) => `<option value="${m}" ${+st.reminderLead === m ? 'selected' : ''}>${m ? t('set.leadMin', { m }) : t('set.leadOn')}</option>`).join('')}</select></label>
       </div>
     </section>
 
     <section class="block" aria-labelledby="r2">
-      <h2 id="r2">Objectif</h2>
-      <label class="field inline"><span>Une journée est réussie à partir de</span>
+      <h2 id="r2">${t('set.goal')}</h2>
+      <label class="field inline"><span>${t('set.goalLabel')}</span>
         <select id="goalPct">${[100, 90, 80, 70].map((p) => `<option value="${p}" ${+st.goalPct === p ? 'selected' : ''}>${pct(p)}</option>`).join('')}</select></label>
-      <p class="hint">Terminé compte pour 1, partiel pour ½, pas fait pour 0.</p>
+      <p class="hint">${t('set.goalHint')}</p>
     </section>
 
     <section class="block" aria-labelledby="r3">
-      <h2 id="r3">Téléphone et PC</h2>
-      ${server.ok ? '' : '<p class="hint">Pas de serveur joignable : tes données restent sur cet appareil pour le moment.</p>'}
-      <p>Ton code de synchronisation :</p>
-      <p class="code-row"><code id="code">${syncId}</code>
-        <button type="button" class="btn btn-quiet" id="copy">${icon('copy')}Copier</button></p>
-      <p class="hint">Sur l’autre appareil, colle ce code ci-dessous pour retrouver les mêmes plannings. Ne le partage pas.</p>
-      <label class="field"><span>Code d’un autre appareil</span>
-        <input id="newCode" autocomplete="off" spellcheck="false"></label>
-      <div class="actions"><button type="button" class="btn" id="useCode">Relier cet appareil</button></div>
+      <h2 id="r3">${t('set.devices')}</h2>
+      ${server.ok ? '' : `<p class="hint">${t('set.noServer')}</p>`}
+      <p>${t('set.yourCode')}</p>
+      <p class="code-row"><code id="code" dir="ltr">${syncId}</code>
+        <button type="button" class="btn btn-quiet" id="copy">${icon('copy')}${t('set.copy')}</button></p>
+      <p class="hint">${t('set.codeHint')}</p>
+      <label class="field"><span>${t('set.otherCode')}</span>
+        <input id="newCode" dir="ltr" autocomplete="off" spellcheck="false"></label>
+      <div class="actions"><button type="button" class="btn" id="useCode">${t('set.link')}</button></div>
     </section>
 
     <section class="block" aria-labelledby="r4">
-      <h2 id="r4">Fuseau horaire</h2>
-      <label class="field"><span>Utilisé pour l’heure des rappels</span><input id="timezone" value="${esc(st.timezone)}"></label>
+      <h2 id="r4">${t('set.tz')}</h2>
+      <label class="field"><span>${t('set.tzHint')}</span><input id="timezone" dir="ltr" value="${esc(st.timezone)}"></label>
     </section>
 
     <section class="block" aria-labelledby="r5">
-      <h2 id="r5">Sauvegarde</h2>
+      <h2 id="r5">${t('set.backup')}</h2>
       <div class="actions">
-        <button type="button" class="btn" id="export">Télécharger une copie</button>
-        <label class="btn">Restaurer une copie<input type="file" id="import" accept="application/json" class="sr-only"></label>
+        <button type="button" class="btn" id="export">${t('set.export')}</button>
+        <label class="btn">${t('set.import')}<input type="file" id="import" accept="application/json" class="sr-only"></label>
       </div>
-      <details class="danger-zone"><summary>Repartir de zéro</summary>
-        <p>Les modèles et réglages reviennent à ceux de tes feuilles. L’historique des jours est gardé.</p>
-        <button type="button" class="btn btn-danger" id="reset">Remettre les modèles d’origine</button>
+      <details class="danger-zone"><summary>${t('set.reset')}</summary>
+        <p>${t('set.resetText')}</p>
+        <button type="button" class="btn btn-danger" id="reset">${t('set.resetBtn')}</button>
       </details>
     </section>`;
 
@@ -843,31 +828,31 @@ function viewReglages() {
   $('#eveningOn').onchange = (e) => setS('eveningOn', e.target.checked);
   $('#eveningTime').onchange = (e) => {
     const v = normHM(e.target.value);
-    if (!v) { toast('Heure non reconnue. Écris par exemple 23:00 ou 22h30.'); e.target.value = S.settings.eveningTime; return; }
-    e.target.value = v; setS('eveningTime', v, `Rappel du soir à ${v}.`);
+    if (!v) { toast(t('set.badEvening')); e.target.value = S.settings.eveningTime; return; }
+    e.target.value = v; setS('eveningTime', v, t('set.eveningSaved', { t: v }));
   };
   $('#slotReminders').onchange = (e) => setS('slotReminders', e.target.checked);
   $('#reminderLead').onchange = (e) => setS('reminderLead', +e.target.value);
   $('#goalPct').onchange = (e) => setS('goalPct', +e.target.value);
   $('#timezone').onchange = (e) => {
-    try { new Intl.DateTimeFormat('fr', { timeZone: e.target.value }); setS('timezone', e.target.value, 'Fuseau horaire enregistré.'); }
-    catch { toast('Fuseau inconnu. Exemple valide : Africa/Dakar.'); e.target.value = S.settings.timezone; }
+    try { new Intl.DateTimeFormat('fr', { timeZone: e.target.value }); setS('timezone', e.target.value, t('set.tzSaved')); }
+    catch { toast(t('set.tzBad')); e.target.value = S.settings.timezone; }
   };
   $('#enable')?.addEventListener('click', enableNotifications);
   $('#test').onclick = testNotification;
-  $('#copy').onclick = () => navigator.clipboard?.writeText(syncId).then(() => toast('Code copié.'), () => toast('Copie impossible : sélectionne le code à la main.'));
+  $('#copy').onclick = () => navigator.clipboard?.writeText(syncId).then(() => toast(t('set.copied')), () => toast(t('set.copyFail')));
   $('#useCode').onclick = async () => {
     const code = $('#newCode').value.trim();
-    if (!/^[A-Za-z0-9_-]{16,64}$/.test(code)) return toast('Ce code n’a pas le bon format. Copie-le à nouveau depuis l’autre appareil.');
-    if (!server.ok) return toast('Serveur injoignable. Vérifie ta connexion puis réessaie.');
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(code)) return toast(t('set.codeBad'));
+    if (!server.ok) return toast(t('set.serverDown'));
     try {
       const r = await fetch(`/api/state/${code}`); const { state } = await r.json();
-      if (!state) return toast('Aucun planning trouvé pour ce code. Vérifie qu’il est complet.');
+      if (!state) return toast(t('set.codeNone'));
       syncId = code; localStorage.setItem('planning.syncId', code);
       S = mergeStates(S, state); persist();
       if ('Notification' in window && Notification.permission === 'granted' && server.push) await subscribePush();
-      await syncNow(); toast('Appareil relié. Les plannings sont maintenant partagés.'); render();
-    } catch { toast('La liaison a échoué. Vérifie ta connexion puis réessaie.'); }
+      await syncNow(); applyPrefs(); toast(t('set.linked')); render();
+    } catch { toast(t('set.linkFail')); }
   };
   $('#export').onclick = () => {
     const a = document.createElement('a');
@@ -879,15 +864,84 @@ function viewReglages() {
       const data = JSON.parse(await e.target.files[0].text());
       if (!data.templates || !data.days) throw 0;
       S = data; const now = Date.now(); S.meta = { templates: now, categories: now, settings: now };
-      persist(); syncNow(); toast('Copie restaurée.'); render();
-    } catch { toast('Ce fichier n’est pas une copie de Mon Planning.'); }
+      persist(); syncNow(); applyPrefs(); toast(t('set.restored')); render();
+    } catch { toast(t('set.badFile')); }
   };
   $('#reset').onclick = () => {
-    if (!confirm('Remettre les modèles et réglages d’origine\u202f? Cette action ne peut pas être annulée.')) return;
+    if (!confirm(t('set.resetConfirm'))) return;
     const d = defaults(); const now = Date.now();
+    d.settings.lang = S.settings.lang; d.settings.theme = S.settings.theme; // la langue et l'apparence restent
     S = { ...d, days: S.days, meta: { templates: now, categories: now, settings: now } };
-    persist(); syncNow(); toast('Modèles d’origine remis.'); render();
+    persist(); syncNow(); toast(t('set.resetDone')); render();
   };
+}
+
+const crumb = () => `<p class="crumb"><a href="#plus">${icon('left', 'i-flip')}${t('tab.plus')}</a></p>`;
+
+/* ------------------------------------------------------------------ *
+ *  Vue : Langue et apparence                                         *
+ * ------------------------------------------------------------------ */
+function viewLook() {
+  const th = { ...DEFAULT_THEME, ...(S.settings.theme || {}) };
+  const custom = !ACCENTS.some((a) => a.hex.toLowerCase() === th.accent.toLowerCase());
+  const pal = paletteFor(th.accent, resolveMode(th.mode));
+  const cur = lang().code;
+  $('#view').innerHTML = `
+    ${crumb()}
+    <div class="pagehead"><div><h1 tabindex="-1">${t('title.look')}</h1><p class="sub">${t('look.sub')}</p></div></div>
+
+    <section class="block" aria-labelledby="l1">
+      <fieldset class="choices"><legend class="h2" id="l1">${t('look.lang')}</legend>
+        ${LANGS.map((l) => `<label class="choice"><input type="radio" name="lang" value="${l.code}" ${l.code === cur ? 'checked' : ''}>
+          <span lang="${l.code}" dir="${l.dir}">${l.name}</span></label>`).join('')}
+      </fieldset>
+      <p class="hint">${t('look.langHint')}</p>
+    </section>
+
+    <section class="block" aria-labelledby="l2">
+      <fieldset class="choices"><legend class="h2" id="l2">${t('look.theme')}</legend>
+        ${['system', 'light', 'dark'].map((m) => `<label class="choice"><input type="radio" name="mode" value="${m}" ${th.mode === m ? 'checked' : ''}>
+          <span>${t('look.mode.' + m)}${m === 'system' ? ` <span class="hint">· ${t('look.mode.systemHint')}</span>` : ''}</span></label>`).join('')}
+      </fieldset>
+    </section>
+
+    <section class="block" aria-labelledby="l3">
+      <fieldset><legend class="h2" id="l3">${t('look.accent')}</legend>
+        <div class="swatches">
+          ${ACCENTS.map((a) => `<label class="swatch" title="${t('look.a.' + a.id)}">
+            <input type="radio" name="accent" value="${a.hex}" ${!custom && a.hex.toLowerCase() === th.accent.toLowerCase() ? 'checked' : ''}>
+            <span class="sw" style="--c:${a.hex}"></span><span class="sw-name">${t('look.a.' + a.id)}</span></label>`).join('')}
+          <label class="swatch">
+            <input type="radio" name="accent" value="custom" ${custom ? 'checked' : ''}>
+            <span class="sw sw-custom" style="--c:${custom ? th.accent : '#888888'}"></span><span class="sw-name">${t('look.custom')}</span></label>
+        </div>
+        <label class="field inline" ${custom ? '' : 'hidden'} id="customRow"><span>${t('look.custom')}</span>
+          <input type="color" id="customColor" value="${th.accent}"></label>
+      </fieldset>
+      ${pal.adjusted ? `<p class="hint">${t('look.adjusted')}</p>` : ''}
+      <div class="preview" aria-label="${t('look.preview')}">
+        <p class="hint">${t('look.preview')}</p>
+        <div class="tt-row is-done"><div class="tt-time" dir="ltr"><span>08:00</span><span>10:00</span></div>
+          <div class="tt-what"><span class="tt-title">${esc(t('look.previewText'))}</span><span class="tt-meta">${esc(t('def.cat.etudes'))} · ${stText('done')}</span></div>
+          <div class="tt-status"><span class="st st-done" aria-pressed="true">${icon('check')}</span></div></div>
+        <button type="button" class="btn btn-primary" tabindex="-1">${t('sheet.save')}</button>
+      </div>
+    </section>`;
+
+  const saveTheme = (patch) => {
+    S.settings.theme = { ...th, ...patch }; touch('settings');
+    applyTheme(S.settings.theme); viewLook(); announce(t('look.saved'));
+  };
+  document.querySelectorAll('input[name=lang]').forEach((r) => r.onchange = () => {
+    S.settings.lang = r.value; touch('settings'); applyPrefs(); render(); announce(t('look.saved'));
+    $('input[name=lang]:checked')?.focus();
+  });
+  document.querySelectorAll('input[name=mode]').forEach((r) => r.onchange = () => { saveTheme({ mode: r.value }); $('input[name=mode]:checked')?.focus(); });
+  document.querySelectorAll('input[name=accent]').forEach((r) => r.onchange = () => {
+    if (r.value === 'custom') { $('#customRow').hidden = false; $('#customColor').click(); return; }
+    saveTheme({ accent: r.value }); $('input[name=accent]:checked')?.focus();
+  });
+  $('#customColor').onchange = (e) => { if (isValidHex(e.target.value)) saveTheme({ accent: e.target.value }); };
 }
 
 /* ------------------------------------------------------------------ *
@@ -908,19 +962,19 @@ async function subscribePush() {
   }
   sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(publicKey) });
   const r = await fetch(`/api/sub/${syncId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON() }) });
-  if (!r.ok) throw new Error('le serveur a refusé l’abonnement');
+  if (!r.ok) throw new Error(t('push.refused'));
   localStorage.setItem('planning.push', syncId);
 }
 
 async function enableNotifications() {
-  if (!('Notification' in window) || !('serviceWorker' in navigator)) return toast('Ce navigateur ne gère pas les notifications. Essaie Chrome, ou Safari depuis l’écran d’accueil.');
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) return toast(t('push.unsupported'));
   const p = await Notification.requestPermission();
-  if (p !== 'granted') return toast('Notifications refusées. Autorise-les dans les réglages du navigateur pour ce site.');
+  if (p !== 'granted') return toast(t('push.denied'));
   S.settings.timezone ||= Intl.DateTimeFormat().resolvedOptions().timeZone; touch('settings');
   if (server.push) {
-    try { await subscribePush(); await syncNow(); toast('Rappels activés sur cet appareil.'); }
-    catch (e) { toast(`Activation impossible (${e.message}). Vérifie ta connexion puis réessaie.`); }
-  } else toast('Rappels activés quand l’app est ouverte.');
+    try { await subscribePush(); await syncNow(); toast(t('push.on')); }
+    catch (e) { toast(t('push.fail', { e: e.message })); }
+  } else toast(t('push.onLocal'));
   viewReglages();
 }
 
@@ -933,10 +987,10 @@ async function testNotification() {
   try {
     if (pushOn() && server.push) {
       const r = await fetch(`/api/test/${syncId}`, { method: 'POST' }); const { sent } = await r.json();
-      toast(sent ? 'Rappel d’essai envoyé. Il arrive dans quelques secondes.' : 'Aucun appareil abonné. Active d’abord les rappels.');
-    } else if ('Notification' in window && Notification.permission === 'granted') localNotify('Rappel d’essai', 'Les rappels fonctionnent sur cet appareil.', '/#jour', 'test');
-    else toast('Active d’abord les rappels avec le bouton au-dessus.');
-  } catch { toast('Envoi impossible. Vérifie ta connexion.'); }
+      toast(sent ? t('push.testSent') : t('push.noSub'));
+    } else if ('Notification' in window && Notification.permission === 'granted') localNotify(t('notif.testTitle'), t('notif.testBody'), '/#jour', 'test');
+    else toast(t('push.enableFirst'));
+  } catch { toast(t('push.sendFail')); }
 }
 
 // Rappels locaux quand l'app est ouverte et que le push serveur n'est pas actif.
@@ -945,9 +999,9 @@ function localTick() {
   if (pushOn() || !('Notification' in window) || Notification.permission !== 'granted') return;
   const st = S.settings; const d = today(); const m = nowMin();
   const fire = (key, ...args) => { if (!fired.has(key)) { fired.add(key); localNotify(...args); } };
-  if (st.eveningOn !== false && m === toMin(st.eveningTime)) fire('soir' + d, 'Prépare ta journée de demain', 'Fais le bilan d’aujourd’hui, puis valide le planning de demain.', '/#soir', 'soir');
+  if (st.eveningOn !== false && m === toMin(st.eveningTime)) fire('soir' + d, t('notif.eveningTitle'), t('notif.eveningBody'), '/#soir', 'soir');
   if (st.slotReminders !== false) for (const s of dayOf(d).slots) {
-    if (toMin(s.start) - Number(st.reminderLead || 0) === m) fire(d + s.start, `${s.start} · ${s.title}`, `Jusqu’à ${s.end}`, '/#jour', 'slot');
+    if (toMin(s.start) - Number(st.reminderLead || 0) === m) fire(d + s.start, `${s.start} · ${s.title}`, t('notif.until', { t: s.end }), '/#jour', 'slot');
   }
 }
 
@@ -955,9 +1009,9 @@ function localTick() {
  *  Routeur                                                           *
  * ------------------------------------------------------------------ */
 const routes = { jour: viewJour, plan: viewPlan, soir: viewSoir, stats: viewStats, modeles: viewModeles, reglages: viewReglages,
+  look: viewLook,
   plus: () => viewPage(pagePlus()), aide: () => viewPage(pageAide()), temps: () => viewPage(pageTemps()), apropos: () => viewPage(pageApropos()) };
-const TITLES = { jour: 'Jour', plan: 'Planifier', soir: 'Bilan et demain', stats: 'Progrès', modeles: 'Modèles', reglages: 'Réglages', plus: 'Plus', aide: 'Aide', temps: 'Gérer son temps', apropos: 'À propos' };
-const UNDER_PLUS = ['plus', 'reglages', 'aide', 'temps', 'apropos'];
+const UNDER_PLUS = ['plus', 'reglages', 'look', 'aide', 'temps', 'apropos'];
 function viewPage(html) { $('#view').innerHTML = html; }
 
 function render() {
@@ -967,12 +1021,39 @@ function render() {
   document.querySelectorAll('.tabs a').forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  document.title = `${TITLES[view]} · Mon Planning`;
+  document.title = `${t('title.' + view)} · ${t('app.name')}`;
   routes[view](new URLSearchParams(query || ''));
+  placeBand();
 }
 
-// Icônes de la barre d'onglets
-document.querySelectorAll('.tabs a').forEach((a) => a.insertAdjacentHTML('afterbegin', icon(a.dataset.icon)));
+// Bande de surface (30 %) derrière l'en-tête : jusqu'au bas de la semaine, ou du titre de la page.
+function placeBand() {
+  const el = $('#view .week') || $('#view .pagehead');
+  const y = el ? el.getBoundingClientRect().bottom + scrollY + 12 : 0;
+  document.body.style.setProperty('--band', `${Math.round(y)}px`);
+}
+window.addEventListener('resize', placeBand);
+
+// Textes fixes de la page (onglets, lien d'évitement…) dans la langue choisie.
+function chrome() {
+  document.querySelectorAll('.tabs a').forEach((a) => { a.innerHTML = icon(a.dataset.icon) + `<span>${t('tab.' + a.dataset.tab)}</span>`; });
+  $('.tabs').setAttribute('aria-label', t('nav.main'));
+  $('.skip').textContent = t('skip');
+  $('.brand').textContent = t('app.name');
+  document.querySelector('meta[name="description"]')?.setAttribute('content', t('aide.sub'));
+}
+
+// Langue et apparence : réglages synchronisés, copiés dans localStorage pour l'affichage avant chargement.
+function applyPrefs() {
+  const code = S.settings.lang || localStorage.getItem('planning.lang') || detectLang();
+  if (code !== lang().code || document.documentElement.lang !== code) setLang(code);
+  applyTheme(S.settings.theme || DEFAULT_THEME);
+  chrome();
+  setSync($('#sync').dataset.state || 'local');
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if ((S.settings.theme || DEFAULT_THEME).mode === 'system') applyTheme(S.settings.theme || DEFAULT_THEME);
+});
 
 window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); $('#view h1')?.focus({ preventScroll: true }); });
 window.addEventListener('online', syncNow);
@@ -981,6 +1062,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { sy
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.url) location.hash = new URL(e.data.url, location.origin).hash; });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+applyPrefs();
 setSync('local');
 render();
 setInterval(localTick, 20000);

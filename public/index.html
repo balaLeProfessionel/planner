@@ -14,13 +14,30 @@
   <meta name="apple-mobile-web-app-title" content="Planning">
   <link rel="preload" href="/fonts/atkinson-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/literata-var.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    // Avant l'affichage : langue, sens d'écriture et couleurs enregistrés, pour éviter un flash.
+    (function () {
+      try {
+        var r = document.documentElement, l = localStorage.getItem('planning.lang');
+        if (l) { r.lang = l; r.dir = l === 'ar' ? 'rtl' : 'ltr'; }
+        var p = JSON.parse(localStorage.getItem('planning.palette') || 'null');
+        var t = JSON.parse(localStorage.getItem('planning.theme') || 'null');
+        var mode = t && t.mode !== 'system' ? t.mode : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        r.dataset.theme = mode;
+        if (p && p.mode === mode) {
+          [['--ink', p.ink], ['--ink-strong', p.strong], ['--ink-wash', p.wash], ['--on-ink', p.onInk], ['--surface', p.surface]]
+            .forEach(function (v) { r.style.setProperty(v[0], v[1]); });
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <a class="skip" href="#view">Aller au contenu</a>
   <header class="top">
-    <span class="brand" aria-hidden="true">5:20</span>
+    <span class="brand">Mon Planning</span>
     <p id="sync" class="sync" role="status"></p>
   </header>
   <main id="view" tabindex="-1">
@@ -28,7 +45,7 @@
   </main>
   <nav class="tabs" aria-label="Navigation principale">
     <a href="#jour" data-tab="jour" data-icon="day">Jour</a>
-    <a href="#soir" data-tab="soir" data-icon="evening">Soir</a>
+    <a href="#soir" data-tab="soir" data-icon="tomorrow">Demain</a>
     <a href="#stats" data-tab="stats" data-icon="review">Progrès</a>
     <a href="#modeles" data-tab="modeles" data-icon="templates">Modèles</a>
     <a href="#plus" data-tab="plus" data-icon="more">Plus</a>

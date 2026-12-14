@@ -4,6 +4,7 @@
 //  - envoie les notifications push chaque minute (cron)
 
 import { sendPush } from './webpush.js';
+import { msg } from './messages.js';
 import { mergeStates, slotsFor, localParts, toMin, scoreOf } from '../public/shared.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -56,13 +57,14 @@ export function messagesFor(state, now) {
   const st = state.settings || {};
   const tz = st.timezone || 'Africa/Dakar';
   const t = localParts(now, tz);
+  const m = msg(st.lang);
   const out = [];
 
   if (st.eveningOn !== false && t.hm === (st.eveningTime || '23:00')) {
     const today = scoreOf(slotsFor(state, t.date, t.weekday));
     out.push({
-      title: 'Prépare ta journée de demain',
-      body: `Aujourd’hui : ${today.done} sur ${today.total} terminées (${today.pct}\u202f%). Coche ce qui reste, puis valide demain.`,
+      title: m.eveningTitle,
+      body: m.eveningBody(today),
       url: '/#soir',
       tag: 'soir-' + t.date,
     });
@@ -74,7 +76,7 @@ export function messagesFor(state, now) {
       if (toMin(s.start) - lead === t.min) {
         out.push({
           title: `${s.start} · ${s.title}`,
-          body: lead > 0 ? `Dans ${lead}\u202fmin, jusqu’à ${s.end}` : `Maintenant, jusqu’à ${s.end}`,
+          body: lead > 0 ? m.soon(lead, s.end) : m.now(s.end),
           url: '/#jour',
           tag: 'slot-' + t.date + '-' + s.start,
         });
@@ -130,9 +132,10 @@ export default {
     }
 
     if (kind === 'test' && request.method === 'POST') {
+      const m = msg((await getState(env, id))?.settings?.lang);
       const sent = await pushToUser(env, id, {
-        title: 'Rappel d’essai',
-        body: 'Les rappels arrivent bien sur cet appareil.',
+        title: m.testTitle,
+        body: m.testBody,
         url: '/#jour',
         tag: 'test',
       });
