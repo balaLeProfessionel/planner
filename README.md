@@ -27,7 +27,7 @@ Remplis l'objet `AUTEUR` en haut de `public/pages.js` (nom de l'éditeur, prése
 - `docs/direction-design.md` : la direction choisie, celle du « cahier d'horaires » (encre bleue, papier ligné, colonnes Horaire et Activité).
 - `docs/regles-ui-ux.md` : les règles anti « look IA », avec nos ajouts (section 8).
 - `public/tokens.css` : les seules valeurs (couleurs, polices, espacements) utilisées par l'interface.
-- `tools/gen-icons.py` : regénère l'icône de l'application (à refaire avec le nom et le logo définitifs).
+- `tools/gen-icons-logo.py` : génère toutes les icônes (favicon, Android, iPhone, maskable, badge de notification) à partir du logo `tools/logo/source.webp`.
 - Polices auto-hébergées (`public/fonts/`) : Literata, Atkinson Hyperlegible, Noto Naskh Arabic, toutes sous licence SIL Open Font License.
 
 ## Architecture

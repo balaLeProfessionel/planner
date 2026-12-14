@@ -20,4 +20,4 @@ Sobre, studieux, régulier. C'est un outil de discipline personnelle, pas une ap
   - Literata (serif de lecture, chiffres tabulaires) pour les titres et les heures : c'est la colonne « Horaire ».
   - Atkinson Hyperlegible pour le texte. Elle est conçue pour la lisibilité, utile à 5h du matin.
 - **Mise en page** : alignée sur le début de ligne (à gauche, ou à droite en arabe). L'emploi du temps est un tableau à deux colonnes, sans cartes empilées. Un seul élément principal par écran.
-- **Icône** : à redessiner avec le nom définitif de l'application, dans le même esprit (encre sur papier ligné).
+- **Icône** : livre ouvert, cadran et coche-flèche verte sur fond bleu nuit (`tools/logo/source.webp`).
