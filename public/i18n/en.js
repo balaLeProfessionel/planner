@@ -185,7 +185,7 @@ export default {
   'aide.wordList': [
     ['Slot', 'One line of the schedule: a start time, an end time, an activity.'],
     ['Activity', 'What you do during the slot, for example “Revise chapter 3”.'],
-    ['Category', 'A group of activities (Work, Study, Exercise…). It is only used to group results in Progress. You can rename, add or remove them at the bottom of the Templates screen.'],
+    ['Category', 'A group of activities (Work, Study, Exercise…). It is only used to group results in Progress. You can rename, add or remove them at the bottom of the Templates screen. Each one has a colour, chosen in the same place.'],
     ['Done, Partly, Not done', 'What you actually did. Done counts as 1, Partly as ½, Not done as 0. An unchecked activity also counts as 0.'],
     ['Confirmed day', 'A day you prepared and confirmed. Without confirmation, the day simply follows its template.'],
     ['Goal', 'The percentage needed for a day to count as successful (100% by default, adjustable).'],
@@ -280,4 +280,18 @@ export default {
   'acc.err.net': 'Cannot connect. Check your internet connection.',
   'ann.title': 'Announcement',
   'ann.close': 'Hide',
+
+  // Couleurs des catégories
+  'look.c.ardoise': 'Slate',
+  'look.c.sarcelle': 'Teal',
+  'look.c.sauge': 'Sage',
+  'look.c.terracotta': 'Terracotta',
+  'look.c.ocre': 'Ochre',
+  'look.c.lavande': 'Lavender',
+  'look.c.rose': 'Dusty rose',
+  'look.c.olive': 'Olive',
+  'look.c.brique': 'Brick',
+  'look.c.gris': 'Grey',
+  'mod.catColor': 'Colour of {name}',
+  'mod.catColorHint': 'Each category has its colour: a dot in the list, the tint of the blocks in the timeline, the bars in Progress.',
 };

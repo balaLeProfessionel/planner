@@ -186,7 +186,7 @@ export default {
   'aide.wordList': [
     ['Créneau', 'Une ligne de l’emploi du temps : une heure de début, une heure de fin, une activité.'],
     ['Activité', 'Ce que tu fais pendant le créneau, par exemple « Révision du chapitre 3 ».'],
-    ['Catégorie', 'Un groupe d’activités (Travail, Études, Sport…). Elle sert seulement à regrouper les résultats dans Progrès. Tu peux les renommer, en ajouter ou en supprimer en bas de l’écran Modèles.'],
+    ['Catégorie', 'Un groupe d’activités (Travail, Études, Sport…). Elle sert seulement à regrouper les résultats dans Progrès. Tu peux les renommer, en ajouter ou en supprimer en bas de l’écran Modèles. Chacune a sa couleur, à choisir au même endroit.'],
     ['Terminé, Partiel, Pas fait', 'Ce que tu as réellement fait. Terminé compte 1, Partiel ½, Pas fait 0. Une activité non cochée compte 0 aussi.'],
     ['Journée validée', 'Une journée que tu as préparée et validée. Sans validation, la journée suit simplement son modèle.'],
     ['Objectif', 'Le pourcentage à atteindre pour qu’une journée soit réussie (100 % par défaut, réglable).'],
@@ -283,4 +283,18 @@ export default {
   'acc.err.net': 'Connexion impossible. Vérifie ta connexion internet.',
   'ann.title': 'Annonce',
   'ann.close': 'Masquer',
+
+  // Couleurs des catégories
+  'look.c.ardoise': 'Ardoise',
+  'look.c.sarcelle': 'Sarcelle',
+  'look.c.sauge': 'Sauge',
+  'look.c.terracotta': 'Terracotta',
+  'look.c.ocre': 'Ocre',
+  'look.c.lavande': 'Lavande',
+  'look.c.rose': 'Vieux rose',
+  'look.c.olive': 'Olive',
+  'look.c.brique': 'Brique',
+  'look.c.gris': 'Gris',
+  'mod.catColor': 'Couleur de {name}',
+  'mod.catColorHint': 'Chaque catégorie a sa couleur : un point dans la liste, la teinte des blocs dans la chronologie, les barres dans Progrès.',
 };

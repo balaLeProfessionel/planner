@@ -185,7 +185,7 @@ export default {
   'aide.wordList': [
     ['Franja', 'Una línea del horario: una hora de inicio, una hora de fin, una actividad.'],
     ['Actividad', 'Lo que haces durante la franja, por ejemplo «Repasar el tema 3».'],
-    ['Categoría', 'Un grupo de actividades (Trabajo, Estudios, Deporte…). Solo sirve para agrupar los resultados en Progreso. Puedes renombrarlas, añadirlas o eliminarlas al final de la pantalla Plantillas.'],
+    ['Categoría', 'Un grupo de actividades (Trabajo, Estudios, Deporte…). Solo sirve para agrupar los resultados en Progreso. Puedes renombrarlas, añadirlas o eliminarlas al final de la pantalla Plantillas. Cada una tiene su color, que se elige en el mismo lugar.'],
     ['Hecho, A medias, No hecho', 'Lo que hiciste de verdad. Hecho cuenta 1, A medias ½, No hecho 0. Una actividad sin marcar también cuenta 0.'],
     ['Día confirmado', 'Un día que preparaste y confirmaste. Sin confirmar, el día sigue simplemente su plantilla.'],
     ['Objetivo', 'El porcentaje necesario para que un día cuente como cumplido (100 % por defecto, ajustable).'],
@@ -280,4 +280,18 @@ export default {
   'acc.err.net': 'No se puede conectar. Revisa tu conexión a internet.',
   'ann.title': 'Aviso',
   'ann.close': 'Ocultar',
+
+  // Couleurs des catégories
+  'look.c.ardoise': 'Pizarra',
+  'look.c.sarcelle': 'Verde azulado',
+  'look.c.sauge': 'Salvia',
+  'look.c.terracotta': 'Terracota',
+  'look.c.ocre': 'Ocre',
+  'look.c.lavande': 'Lavanda',
+  'look.c.rose': 'Rosa viejo',
+  'look.c.olive': 'Oliva',
+  'look.c.brique': 'Ladrillo',
+  'look.c.gris': 'Gris',
+  'mod.catColor': 'Color de {name}',
+  'mod.catColorHint': 'Cada categoría tiene su color: un punto en la lista, el tono de los bloques en la cronología, las barras en Progreso.',
 };

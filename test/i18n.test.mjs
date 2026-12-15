@@ -59,3 +59,14 @@ test('palette par défaut (tokens.css) = bleu nuit du logo, cohérente avec them
     }
   }
 });
+
+test('couleurs des catégories : douces mais visibles sur fond clair et sombre', async () => {
+  const { CAT_COLORS, CAT_DEFAULTS, catColorOf } = await import('../public/theme.js');
+  for (const { id, hex } of CAT_COLORS) {
+    for (const bg of ['#fafbfc', '#ffffff', '#0b1120', '#141c2e']) assert.ok(contrast(hex, bg) >= 3, `${id} sur ${bg}`);
+  }
+  assert.ok(Object.values(CAT_DEFAULTS).every((h) => CAT_COLORS.some((c) => c.hex === h)));
+  assert.equal(catColorOf({ id: 'sport' }), CAT_DEFAULTS.sport);
+  assert.equal(catColorOf({ id: 'x', color: '#123456' }), '#123456');
+  assert.equal(catColorOf({ id: 'coran' }, 1), CAT_COLORS[1].hex); // anciennes catégories : couleur selon leur rang
+});

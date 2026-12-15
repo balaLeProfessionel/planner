@@ -74,3 +74,21 @@ export function applyTheme(theme = DEFAULT_THEME) {
   try { localStorage.setItem('planning.theme', JSON.stringify(theme)); localStorage.setItem('planning.palette', JSON.stringify({ mode, ...p })); } catch {}
   return p;
 }
+
+// Couleurs des catégories : tons doux, peu saturés, visibles (≥ 3:1) sur fond clair comme sombre.
+export const CAT_COLORS = [
+  { id: 'ardoise', hex: '#6a7f9c' },
+  { id: 'sarcelle', hex: '#4f8a8b' },
+  { id: 'sauge', hex: '#6a8a71' },
+  { id: 'terracotta', hex: '#b4735a' },
+  { id: 'ocre', hex: '#9a7f45' },
+  { id: 'lavande', hex: '#8b78a6' },
+  { id: 'rose', hex: '#b06f80' },
+  { id: 'olive', hex: '#7f8650' },
+  { id: 'brique', hex: '#9c5f5f' },
+  { id: 'gris', hex: '#7b8089' },
+];
+// Couleur proposée pour les catégories de départ ; les autres prennent la suivante de la palette.
+export const CAT_DEFAULTS = { travail: '#6a7f9c', etudes: '#4f8a8b', priere: '#6a8a71', sport: '#b4735a', repas: '#9a7f45', repos: '#8b78a6', perso: '#b06f80', autre: '#7b8089' };
+export const catColorOf = (cat, index = 0) =>
+  (cat && isValidHex(cat.color) ? cat.color : CAT_DEFAULTS[cat?.id] || CAT_COLORS[index % CAT_COLORS.length].hex);

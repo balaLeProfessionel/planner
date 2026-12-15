@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 import { pagePlus, pageAide, pageTemps, pageApropos } from './pages.js';
 import { viewAdmin } from './admin.js';
 import { t, q, fmtDate, fmtPct, setLang, detectLang, lang, LANGS } from './i18n.js';
-import { applyTheme, ACCENTS, DEFAULT_THEME, OLD_DEFAULT, paletteFor, isValidHex, resolveMode } from './theme.js';
+import { applyTheme, ACCENTS, DEFAULT_THEME, OLD_DEFAULT, CAT_COLORS, catColorOf, paletteFor, isValidHex, resolveMode } from './theme.js';
 
 /* ------------------------------------------------------------------ *
  *  Données par défaut (reprises des feuilles manuscrites)            *
@@ -13,7 +13,7 @@ const sl = (start, end, title, category) => ({ id: uid(), start, end, title, cat
 
 // Premier lancement : une semaine d'exemple, dans la langue de l'appareil, à remplacer par ses propres horaires.
 function defaults() {
-  const c = (id) => ({ id, name: t('def.cat.' + id) });
+  const c = (id) => ({ id, name: t('def.cat.' + id), color: catColorOf({ id }) });
   const x = (start, end, k, category) => sl(start, end, t('def.s.' + k), category);
   return {
     version: 2,
@@ -174,6 +174,8 @@ const longDate = (s) => fmtDate(parseYmd(s), { weekday: 'long', day: 'numeric', 
 const weekdayName = (s) => fmtDate(parseYmd(s), { weekday: 'long' });
 const pct = fmtPct;
 const catName = (id) => (S.categories.find((c) => c.id === id) || { name: t('cat.other') }).name;
+const catColor = (id) => { const i = S.categories.findIndex((c) => c.id === id); return i < 0 ? catColorOf({ id: 'autre' }) : catColorOf(S.categories[i], i); };
+const dot = (id) => `<span class="cat-dot" style="--cat:${catColor(id)}" aria-hidden="true"></span>`;
 const sortSlots = (slots) => slots.sort((a, b) => toMin(a.start) - toMin(b.start));
 const clone = (x) => JSON.parse(JSON.stringify(x));
 // Jours courts dans la langue choisie, lundi d'abord (7 janvier 2024 = dimanche).
@@ -249,7 +251,7 @@ function editorHTML(slots, uidp) {
     const id = `${uidp}-${i}`;
     return `<li class="ed${bad[s.id] ? ' bad' : ''}" data-i="${i}">
       <div class="ed-cat">
-        <label class="field grow"><span>${t('ed.category')}</span><select data-f="category">${opts(s.category)}</select></label>
+        <label class="field grow"><span>${dot(s.category)}${t('ed.category')}</span><select data-f="category">${opts(s.category)}</select></label>
         <button type="button" class="btn-icon" data-act="del" aria-label="${t('ed.delete', { name: name(s) })}">${icon('trash')}</button>
       </div>
       <div class="ed-times">
@@ -346,7 +348,7 @@ function timetableHTML(date, day) {
       <div class="tt-time" dir="ltr"><span>${s.start}</span><span>${s.end}</span></div>
       <button type="button" class="tt-what" data-open="${s.id}" aria-label="${esc(t('tt.edit', { name: q(s.title || t('untitled')) }))}">
         <span class="tt-title">${esc(s.title) || `<em>${t('untitled')}</em>`}</span>
-        <span class="tt-meta">${esc(catName(s.category))}${now ? ` · <strong>${t('tt.nowLeft', { d: durationText(left) })}</strong>` : ''}${s.status ? ` · ${stText(s.status)}` : ''}</span>
+        <span class="tt-meta">${dot(s.category)}${esc(catName(s.category))}${now ? ` · <strong>${t('tt.nowLeft', { d: durationText(left) })}</strong>` : ''}${s.status ? ` · ${stText(s.status)}` : ''}</span>
         ${s.note ? `<span class="tt-note">${icon('note')}<span>${esc(s.note)}</span></span>` : ''}
       </button>
       <div class="tt-status" role="group" aria-label="${esc(t('tt.ask', { title: s.title || t('untitled') }))}">
@@ -415,7 +417,7 @@ function timelineHTML(date, day) {
     const now = isToday && a <= nm && nm < b;
     const st = s.status ? `<span class="tl-st">${icon(STATUS.find((x) => x[0] === s.status)[1])}<span class="sr-only">${stText(s.status)}</span></span>` : '';
     return `<button type="button" class="tl-block${h < 44 ? ' is-short' : ''}${now ? ' is-now' : ''}${s.status ? ' is-' + s.status : ''}" data-open="${s.id}"
-      style="top:${y(a) + 1}px;height:${h}px" aria-label="${esc(t('tl.aria', { title: s.title || t('untitled'), start: s.start, end: s.end, status: s.status ? ', ' + stText(s.status) : '' }))}">
+      style="top:${y(a) + 1}px;height:${h}px;--cat:${catColor(s.category)}" aria-label="${esc(t('tl.aria', { title: s.title || t('untitled'), start: s.start, end: s.end, status: s.status ? ', ' + stText(s.status) : '' }))}">
       ${st}<span class="tl-title">${esc(s.title) || t('untitled')}</span><span class="tl-time" dir="ltr">${s.start} – ${s.end}</span></button>`;
   }).join('');
   const nowLine = isToday && nm >= from && nm <= to
@@ -434,7 +436,7 @@ function openSlotSheet(date, id, after, opener) {
     <div class="sheet-head"><h2 id="sheet-t">${t('sheet.title')}</h2>
       <button type="button" class="btn-icon" data-close aria-label="${t('close')}">${icon('cross')}</button></div>
     <p class="hint">${t('sheet.hint', { date: longDate(date) })}</p>
-    <label class="field"><span>${t('ed.category')}</span><select name="category">${opts}</select></label>
+    <label class="field"><span>${dot(s.category)}${t('ed.category')}</span><select name="category">${opts}</select></label>
     <div class="ed-times">
       <label class="field"><span>${t('ed.start')}</span><input class="hm" dir="ltr" name="start" inputmode="numeric" maxlength="5" value="${s.start}"></label>
       <label class="field"><span>${t('ed.end')}</span><input class="hm" dir="ltr" name="end" inputmode="numeric" maxlength="5" value="${s.end}"></label>
@@ -700,7 +702,7 @@ function viewStats(params) {
     </div></figure>`;
   const rows = Object.entries(perCat).sort((a, b) => b[1].total - a[1].total).map(([id, v]) => {
     const p = Math.round((v.pts / v.total) * 100);
-    return `<tr><th scope="row">${esc(catName(id))}</th><td class="hbar"><span style="width:${p}%"></span></td><td class="num">${pct(p)}</td></tr>`;
+    return `<tr><th scope="row">${dot(id)}${esc(catName(id))}</th><td class="hbar"><span style="width:${p}%;--cat:${catColor(id)}"></span></td><td class="num">${pct(p)}</td></tr>`;
   }).join('');
   const seg = (k, l) => `<a href="#stats?n=${k}" ${n === k ? 'aria-current="page"' : ''}>${l}</a>`;
 
@@ -740,7 +742,7 @@ function viewModeles() {
     <div class="actions"><button type="button" class="btn" id="addTpl">${icon('plus')}${t('mod.new')}</button></div>
     <section class="block" aria-labelledby="cat-t">
       <h2 id="cat-t">${t('mod.cats')}</h2>
-      <p class="hint">${t('mod.catsHint')}</p>
+      <p class="hint">${t('mod.catsHint')} ${t('mod.catColorHint')}</p>
       <ul id="cats" class="catlist"></ul>
       <div class="actions"><button type="button" class="btn" id="addCat">${icon('plus')}${t('mod.addCat')}</button></div>
     </section>`;
@@ -771,24 +773,47 @@ function viewModeles() {
   });
   $('#addTpl').onclick = () => { S.templates.push({ id: uid(), name: t('mod.new'), days: [], slots: [] }); touch('templates'); viewModeles(); };
 
+  let openColor = -1; // catégorie dont la palette est ouverte
   const drawCats = () => {
-    $('#cats').innerHTML = S.categories.map((c, i) => `
-      <li data-c="${i}"><label class="field grow"><span class="sr-only">${t('mod.catName')}</span><input class="cname" value="${esc(c.name)}"></label>
-        <button type="button" class="btn-icon cdel" aria-label="${esc(t('mod.catDel', { name: q(c.name) }))}">${icon('trash')}</button></li>`).join('');
+    $('#cats').innerHTML = S.categories.map((c, i) => {
+      const col = catColorOf(c, i);
+      const label = esc(t('mod.catColor', { name: q(c.name || t('untitled')) }));
+      return `<li data-c="${i}">
+        <button type="button" class="btn-icon cswatch" aria-expanded="${openColor === i}" aria-controls="cpal-${i}" aria-label="${label}" title="${label}">
+          <span class="cat-dot big" style="--cat:${col}"></span></button>
+        <label class="field grow"><span class="sr-only">${t('mod.catName')}</span><input class="cname" value="${esc(c.name)}"></label>
+        <button type="button" class="btn-icon cdel" aria-label="${esc(t('mod.catDel', { name: q(c.name) }))}">${icon('trash')}</button>
+        <fieldset class="cpal" id="cpal-${i}" ${openColor === i ? '' : 'hidden'}><legend class="sr-only">${label}</legend>
+          ${CAT_COLORS.map((x) => `<label class="cs" title="${t('look.c.' + x.id)}"><input type="radio" name="cc-${i}" value="${x.hex}" ${x.hex === col ? 'checked' : ''}>
+            <span class="cs-dot" style="--cat:${x.hex}"></span><span class="sr-only">${t('look.c.' + x.id)}</span></label>`).join('')}
+          <label class="cs cs-custom" title="${t('look.custom')}"><input type="color" value="${col}"><span class="cs-dot cs-wheel"></span><span class="sr-only">${t('look.custom')}</span></label>
+        </fieldset></li>`;
+    }).join('');
   };
   drawCats();
   $('#cats').oninput = (e) => {
+    if (!e.target.classList.contains('cname')) return; // les choix de couleur passent par onchange
     const i = e.target.closest('[data-c]')?.dataset.c; if (i == null) return;
     S.categories[i].name = e.target.value; touch('categories');
   };
+  const setColor = (i, hex) => {
+    S.categories[i].color = hex; touch('categories'); drawCats();
+    $(`#cats [data-c="${i}"] input[value="${hex}"]`)?.focus();
+  };
+  $('#cats').onchange = (e) => {
+    const li = e.target.closest('[data-c]'); if (!li) return;
+    if (e.target.type === 'radio' || e.target.type === 'color') setColor(+li.dataset.c, e.target.value);
+  };
   $('#cats').onclick = (e) => {
+    const sw = e.target.closest('.cswatch');
+    if (sw) { const i = +sw.closest('[data-c]').dataset.c; openColor = openColor === i ? -1 : i; drawCats(); $(`#cats [data-c="${i}"] .cswatch`).focus(); return; }
     const b = e.target.closest('.cdel'); if (!b) return;
     const i = +b.closest('[data-c]').dataset.c;
     const [removed] = S.categories.splice(i, 1); touch('categories'); drawCats();
     toast(t('mod.catDeleted', { name: q(removed.name) }), { label: t('cancel'), run: () => { S.categories.splice(i, 0, removed); touch('categories'); drawCats(); } });
   };
   $('#addCat').onclick = () => {
-    S.categories.push({ id: uid(), name: '' }); touch('categories'); drawCats();
+    S.categories.push({ id: uid(), name: '', color: CAT_COLORS[S.categories.length % CAT_COLORS.length].hex }); touch('categories'); drawCats();
     const inputs = $('#cats').querySelectorAll('input'); inputs[inputs.length - 1].focus();
   };
 }
@@ -1050,7 +1075,7 @@ function viewLook() {
       <div class="preview" aria-label="${t('look.preview')}">
         <p class="hint">${t('look.preview')}</p>
         <div class="tt-row is-done"><div class="tt-time" dir="ltr"><span>08:00</span><span>10:00</span></div>
-          <div class="tt-what"><span class="tt-title">${esc(t('look.previewText'))}</span><span class="tt-meta">${esc(t('def.cat.etudes'))} · ${stText('done')}</span></div>
+          <div class="tt-what"><span class="tt-title">${esc(t('look.previewText'))}</span><span class="tt-meta">${dot('etudes')}${esc(t('def.cat.etudes'))} · ${stText('done')}</span></div>
           <div class="tt-status"><span class="st st-done" aria-pressed="true">${icon('check')}</span></div></div>
         <button type="button" class="btn btn-primary" tabindex="-1">${t('sheet.save')}</button>
       </div>
